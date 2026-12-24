@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio AKS con OIDC</title>
+<meta name="claude:search" content="Laboratorio práctico guiado con dos vías a elegir: GitHub Actions con OIDC (credenciales federadas, migrando los workflows de client secret) o Terraform CLI desde la terminal. Preparar el backend de Terraform en Azure, desplegar AKS y ACR, publicar un microservicio productor con RabbitMQ, probarlo de punta a punta, provocar fallas a propósito (OIDC, drift, CPU) y limpiar. Cada misión trae comandos copiables y criterios de éxito con casillas que llevan el progreso según la vía elegida. Estilo sala de control: gris acero, negro y rojo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#111416,#eef1f3);--mute:light-dark(#4a535b,#a3adb5);
+--panel:light-dark(#d5dbe0,#22282d);--line:light-dark(#b9c2c9,#343c43);--red:#e8251a;--card:light-dark(#f2f4f6,#1d2226);
+--code:#0f1215;--codeink:#e6edf3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+body.via-a [data-via=b],body.via-b [data-via=a]{display:none!important}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:18px;margin:20px 0 6px}
+p{margin:.5em 0;max-width:70ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--panel)}
+.hero{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(20px,4vw,48px);align-items:stretch}
+.hero p{color:var(--mute);font-size:17px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tag{display:inline-block;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.tag.r{background:var(--red);color:#fff;border-color:var(--red)}
+.via{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:18px}
+.via label{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;padding:12px 14px;border:2px solid var(--ink);border-radius:8px;cursor:pointer;background:var(--bg)}
+.via label b{font-family:"Inter Tight",sans-serif;font-size:17px;display:block}
+.via label span span{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+.via input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--red)}
+.via input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.via label:has(input:checked){background:#111416;color:#fff;border-color:#111416}
+.via label:has(input:checked) span span{color:#a3adb5}
+.read{background:#111416;color:#eef1f3;border-radius:10px;padding:20px;display:grid;gap:12px;align-content:start}
+.read .big{font:700 clamp(44px,6vw,64px)/1 "Inter Tight",sans-serif}
+.read .big small{font-size:.4em;color:#a3adb5;font-weight:600}
+.read .lbl{font-size:14px;color:#a3adb5}
+.bar{height:10px;background:#2a3136;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+.strips{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.strips a{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;text-decoration:none;padding:6px 8px;border-radius:4px;background:#1d2226;font-size:14px}
+.strips a:hover,.strips a:focus-visible{background:#2a3136;outline:none}
+.strips b{font-family:"Inter Tight",sans-serif;color:#ff6a5f}
+.strips span:last-child{font-size:13px;color:#a3adb5}
+.strips a.done span:last-child{color:#7ee2a8}
+nav{position:sticky;top:0;z-index:5;background:#111416;padding:0 max(5vw,16px)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{padding:12px 10px;text-decoration:none;font-size:14px;color:#cfd6dc}
+nav a:hover,nav a:focus-visible{color:#fff;box-shadow:inset 0 -3px var(--red);outline:none}
+section.m{border-top:1px solid var(--line)}
+.sh{display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;align-items:start}
+.num{font:700 52px/1 "Inter Tight",sans-serif;color:var(--red)}
+.lead{font-size:17px;color:var(--mute)}
+.topics{font-size:14px;color:var(--mute);margin-top:6px}
+.topics a{color:var(--ink)}
+.vtag{display:inline-block;font:600 13px Inter,sans-serif;padding:2px 10px;border-radius:99px;background:#111416;color:#fff;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;margin-top:16px}
+.side{display:grid;gap:12px;align-content:start}
+.box{background:var(--card);border:1px solid var(--line);padding:14px 16px;border-radius:6px}
+.box h4{margin:0 0 8px;font:600 15px/1.2 "Inter Tight",sans-serif}
+.box ul{margin:0;padding-left:18px}.box li{margin:3px 0}
+.box.sr{background:#111416;color:#eef1f3;border-color:#111416}
+.box.sr h4{color:#ff6a5f}
+.box.ok{border:2px solid var(--ink)}
+label.chk{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;cursor:pointer;border-top:1px solid var(--line)}
+label.chk:first-of-type{border-top:0}
+label.chk input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--red)}
+label.chk input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.cb{position:relative;margin:10px 0}
+.cb .lbl{font-size:13px;color:var(--mute);margin-bottom:4px}
+pre{background:var(--code);color:var(--codeink);padding:14px 16px;border-radius:6px;margin:0;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto}
+pre .c{color:#7d8b97}pre .a{color:#7ee2a8}pre .d{color:#ff8a80}pre .o{color:#9ecbff}
+.copy{position:absolute;right:8px;top:24px;background:#2a3136;color:#fff;border:0;border-radius:4px;padding:6px 10px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:32px}
+.copy:hover{background:var(--red)}.copy:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em;background:var(--card);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+ol.t{padding-left:20px;margin:6px 0}ol.t li{margin:4px 0}
+.reset{background:transparent;color:#cfd6dc;border:1px solid #3a434a;border-radius:4px;padding:8px 12px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:44px;justify-self:start}
+.reset:hover{border-color:var(--red);color:#fff}
+footer{background:var(--panel);font-size:14px;color:var(--mute)}
+@media(max-width:820px){.hero,.grid{grid-template-columns:minmax(0,1fr)}.sh{grid-template-columns:minmax(0,1fr)}.num{font-size:40px}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body class="via-a">
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Laboratorio: de suscripción vacía a un mensaje en RabbitMQ, por GitHub Actions o por Terraform CLI</h1>
+   <p>Juntamos todo lo del taller en un recorrido corto sobre los repos reales <b>Terraform-iac-aks-main</b> y <b>GitHubActions-producer-main</b>. Montan el backend, despliegan AKS y ACR, prueban el producer, lo rompen a propósito y limpian. Elijan la vía: la página muestra solo las misiones de esa vía.</p>
+   <div class="via" role="radiogroup" aria-label="Vía del laboratorio">
+    <label><input type="radio" name="via" id="via-a" value="a" checked><span><b>Vía A · GitHub Actions + OIDC</b><span>Migran los workflows a credenciales federadas, sin client secret. Misiones 0 a 8.</span></span></label>
+    <label><input type="radio" name="via" id="via-b" value="b"><span><b>Vía B · Terraform CLI</b><span>Aplican desde su terminal con su <code>az login</code>, como el paso 9B del taller. Misiones 0, 1, 4B, 5B, 6, 7 y 8B.</span></span></label>
+   </div>
+   <div class="meta">
+    <span class="tag r" data-via="a">≈ 2 h</span><span class="tag r" data-via="b">≈ 1,5 h</span><span class="tag">parejas o individual</span><span class="tag">AKS tarda ~10 min en crearse</span><span class="tag">costo: 1 nodo D2s_v3 mientras dure</span>
+   </div>
+   <h3>Entregable</h3>
+   <p>Captura del <code>rabbitmqctl list_queues</code> mostrando <code>myQueue</code> con mensajes, más <span data-via="a">los dos workflows en verde sin <code>AZURE_CLIENT_SECRET</code> en los repos.</span><span data-via="b">la salida de <code>terraform output</code> y el <code>terraform plan</code> del reto de drift.</span></p>
+  </div>
+  <div class="read" aria-live="polite">
+   <div class="lbl" id="vialbl">Vía A · GitHub Actions + OIDC</div>
+   <div class="big"><span id="cnt">0</span><small> / <span id="tot">0</span> verificaciones</small></div>
+   <div class="bar"><i id="fill"></i></div>
+   <ul class="strips" id="strips"></ul>
+   <button class="reset" id="reset" type="button">Reiniciar progreso</button>
+  </div>
+ </div>
+</header>
+
+<nav aria-label="Misiones"><div class="scroll">
+ <a href="#m0">0 Preparación</a><a href="#m1">1 Backend</a><a href="#m2" data-via="a">2 Identidad OIDC</a><a href="#m3" data-via="a">3 Secrets</a><a href="#m4" data-via="a">4 Infra a OIDC</a><a href="#m4b" data-via="b">4B Infra con CLI</a><a href="#m5" data-via="a">5 App a OIDC</a><a href="#m5b" data-via="b">5B App con CLI</a><a href="#m6">6 Prueba</a><a href="#m7">7 Romperlo</a><a href="#m8" data-via="a">8 Limpieza</a><a href="#m8b" data-via="b">8B Limpieza CLI</a>
+</div></nav>
+
+<main>
+
+<section class="band m" id="m0" data-t="Preparación"><div class="wrap">
+ <div class="sh"><div class="num">0</div><div>
+  <h2>Preparación: herramientas, repos y variables de sesión</h2>
+  <p class="lead">Definimos los nombres una vez y todos los comandos del laboratorio los reutilizan.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p0">requisitos</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p1">ambiente</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <ol class="t">
+    <li data-via="a">Haz fork de <code>BootcampMicroservicios/Terraform-iac-aks-main</code> y <code>BootcampMicroservicios/GitHubActions-producer-main</code> y clona tus forks: los workflows corren en tu cuenta.</li>
+    <li data-via="b">Clona <code>BootcampMicroservicios/Terraform-iac-aks-main</code> y <code>BootcampMicroservicios/GitHubActions-producer-main</code>. No necesitas fork: todo corre en tu máquina.</li>
+    <li>Ten instalados <code>az</code>, <code>terraform</code> y <code>kubectl</code><span data-via="a">, además de <code>gh</code> con <code>gh auth login</code></span>.</li>
+    <li>Exporta las variables. Storage y ACR deben ser únicos en todo Azure: solo minúsculas y números.</li>
+   </ol>
+   <div class="cb"><div class="lbl">kubectl en Linux / WSL</div>
+<pre>sudo snap install kubectl --classic
+kubectl version --client</pre></div>
+   <div class="cb"><div class="lbl">Variables de sesión (bash)</div>
+<pre>export GH_USER=&lt;tu-usuario-github&gt;   <span class="c"># solo vía A</span>
+export RG=aksResourceGroup
+export LOC=westus2
+export SA=tfstate$RANDOM$RANDOM      <span class="c"># storage account única</span>
+export CT=tfstate
+export AKS=aksfmr
+export ACR=acrlab$RANDOM$RANDOM      <span class="c"># registry único</span>
+export APP=sp-github-aks-lab         <span class="c"># solo vía A</span>
+echo $SA $ACR                        <span class="c"># anótalos: los usarás en backend.tf</span>
+
+az login
+az account set --subscription &lt;SUBSCRIPTION_ID&gt;
+export SUB=$(az account show --query id -o tsv)
+export TENANT=$(az account show --query tenantId -o tsv)</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c0a"><span><code>echo $SUB $TENANT $SA $ACR</code> imprime cuatro valores</span></label>
+    <label class="chk" data-via="a"><input type="checkbox" id="c0b"><span>Los dos forks están clonados y <code>gh repo view $GH_USER/Terraform-iac-aks-main</code> responde</span></label>
+    <label class="chk" data-via="b"><input type="checkbox" id="c0c"><span>Los dos repos están clonados y <code>terraform -version</code> y <code>kubectl version --client</code> responden</span></label>
+   </div>
+   <div class="box sr"><h4>Ojo</h4><p>Las variables viven solo en esa terminal. Si la cierras, vuelve a exportarlas antes de seguir.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m1" data-t="Backend"><div class="wrap">
+ <div class="sh"><div class="num">1</div><div>
+  <h2>Misión 1: resource group, providers y backend privado del tfstate</h2>
+  <p class="lead">Lo único que Terraform no puede crear por sí mismo: el lugar donde guarda su propio estado. Es igual en las dos vías.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p2">resource group</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p3">providers</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p4">backend</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Bootstrap</div>
+<pre>az group create --name $RG --location $LOC
+
+for ns in Microsoft.Storage Microsoft.ContainerService Microsoft.ContainerRegistry Microsoft.Network Microsoft.Compute; do
+  az provider register --namespace $ns
+done
+az provider list --query "[?contains('Microsoft.Storage Microsoft.ContainerService Microsoft.ContainerRegistry', namespace)].{P:namespace,S:registrationState}" -o table
+
+az storage account create --name $SA --resource-group $RG --location $LOC \
+  --sku Standard_LRS --allow-blob-public-access false --min-tls-version TLS1_2
+az storage account blob-service-properties update --account-name $SA --resource-group $RG \
+  --enable-versioning true --enable-delete-retention true --delete-retention-days 7
+az storage container create --name $CT --account-name $SA --auth-mode key --public-access off</pre></div>
+   <div class="cb"><div class="lbl">Si tu container quedó público alguna vez: ciérralo</div>
+<pre>az storage container set-permission --name $CT --account-name $SA --public-access off
+az storage account update --name $SA --resource-group $RG --allow-blob-public-access false</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c1a"><span>Los providers aparecen como <code>Registered</code></span></label>
+    <label class="chk"><input type="checkbox" id="c1b"><span><code>az storage container exists -n $CT --account-name $SA --auth-mode key</code> → <code>true</code></span></label>
+    <label class="chk"><input type="checkbox" id="c1c"><span><code>az storage account show -n $SA --query allowBlobPublicAccess</code> → <code>false</code></span></label>
+   </div>
+   <div class="box sr"><h4>Nota senior</h4><p>Usamos <code>--auth-mode key</code> porque ser Owner no da acceso a los datos del blob. En equipos reales, asigna <code>Storage Blob Data Contributor</code> y usa <code>--auth-mode login</code>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m2" data-t="Identidad OIDC" data-via="a"><div class="wrap">
+ <div class="sh"><div class="num">2</div><div>
+  <span class="vtag">Vía A</span>
+  <h2>Misión 2: una identidad sin password y dos credenciales federadas</h2>
+  <p class="lead">Creamos la app sin generar secreto y le damos permisos solo sobre el RG: Contributor para crear recursos y RBAC Administrator para el <code>AcrPull</code> que asigna <code>acr.tf</code>.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p5">service principal</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p6">OIDC</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">App registration y service principal (sin secreto)</div>
+<pre>export APP_ID=$(az ad app create --display-name $APP --query appId -o tsv)
+export SP_OID=$(az ad sp create --id $APP_ID --query id -o tsv)
+
+for role in "Contributor" "Role Based Access Control Administrator"; do
+  az role assignment create --assignee-object-id $SP_OID --assignee-principal-type ServicePrincipal \
+    --role "$role" --scope /subscriptions/$SUB/resourceGroups/$RG
+done</pre></div>
+   <div class="cb"><div class="lbl">Una credencial federada por repo, rama main</div>
+<pre>for repo in Terraform-iac-aks-main GitHubActions-producer-main; do
+  az ad app federated-credential create --id $APP_ID --parameters "{
+    \"name\": \"gh-$repo-main\",
+    \"issuer\": \"https://token.actions.githubusercontent.com\",
+    \"subject\": \"repo:$GH_USER/$repo:ref:refs/heads/main\",
+    \"audiences\": [\"api://AzureADTokenExchange\"]
+  }"
+done
+
+az ad app federated-credential list --id $APP_ID --query "[].{Name:name,Subject:subject}" -o table</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c2a"><span><code>az role assignment list --assignee $APP_ID -o table</code> muestra los 2 roles sobre el RG</span></label>
+    <label class="chk"><input type="checkbox" id="c2b"><span>La tabla de credenciales federadas tiene 2 filas con tu usuario en el subject</span></label>
+    <label class="chk"><input type="checkbox" id="c2c"><span><code>az ad app credential list --id $APP_ID</code> devuelve <code>[]</code>: no existe ningún secreto</span></label>
+   </div>
+   <div class="box sr"><h4>Por qué no Owner</h4><p>En el manual el SP terminó como Owner de la suscripción solo para poder asignar <code>AcrPull</code>. RBAC Administrator sobre el RG cubre lo mismo con un radio de daño mucho menor.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m3" data-t="Secrets" data-via="a"><div class="wrap">
+ <div class="sh"><div class="num">3</div><div>
+  <span class="vtag">Vía A</span>
+  <h2>Misión 3: cargar secrets en ambos repos con gh</h2>
+  <p class="lead">Respetamos los nombres que ya leen los workflows; cada repo usa nombres distintos para el RG y el clúster.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p8">secrets</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Comunes a los dos repos</div>
+<pre>for r in Terraform-iac-aks-main GitHubActions-producer-main; do
+  gh secret set AZURE_CLIENT_ID       -R $GH_USER/$r -b "$APP_ID"
+  gh secret set AZURE_TENANT_ID       -R $GH_USER/$r -b "$TENANT"
+  gh secret set AZURE_SUBSCRIPTION_ID -R $GH_USER/$r -b "$SUB"
+  gh secret set ACR_NAME              -R $GH_USER/$r -b "$ACR"
+done</pre></div>
+   <div class="cb"><div class="lbl">Solo infra</div>
+<pre>R=$GH_USER/Terraform-iac-aks-main
+gh secret set RESOURCE_GROUP_NAME  -R $R -b "$RG"
+gh secret set STORAGE_ACCOUNT_NAME -R $R -b "$SA"
+gh secret set CONTAINER_NAME       -R $R -b "$CT"
+gh secret set AKS_CLUSTER_NAME     -R $R -b "$AKS"</pre></div>
+   <div class="cb"><div class="lbl">Solo producer</div>
+<pre>R=$GH_USER/GitHubActions-producer-main
+gh secret set AZURE_RESOURCE_GROUP -R $R -b "$RG"
+gh secret set AKS_NAME             -R $R -b "$AKS"</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c3a"><span><code>gh secret list -R $GH_USER/Terraform-iac-aks-main</code> lista 8 secrets</span></label>
+    <label class="chk"><input type="checkbox" id="c3b"><span><code>gh secret list -R $GH_USER/GitHubActions-producer-main</code> lista 6 secrets</span></label>
+    <label class="chk"><input type="checkbox" id="c3c"><span>Ninguno de los dos tiene <code>AZURE_CLIENT_SECRET</code></span></label>
+   </div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m4" data-t="Infra a OIDC" data-via="a"><div class="wrap">
+ <div class="sh"><div class="num">4</div><div>
+  <span class="vtag">Vía A</span>
+  <h2>Misión 4: migrar Terraform Apply a OIDC y crear AKS + ACR</h2>
+  <p class="lead">Cuatro líneas de cambio. Como no existe secreto, si el apply pasa está probado que autenticó por OIDC.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p4">backend</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p9">workflows</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">backend.tf: tus nombres + OIDC (un backend no acepta variables)</div>
+<pre>terraform {
+  backend "azurerm" {
+    resource_group_name  = "aksResourceGroup"
+<span class="d">-   storage_account_name = "stfmraks5531"</span>
+<span class="d">-   container_name       = "containerfmraks5531"</span>
+<span class="a">+   storage_account_name = "&lt;valor de $SA&gt;"</span>
+<span class="a">+   container_name       = "tfstate"</span>
+    key                  = "terraform.tfstate"
+<span class="a">+   use_oidc             = true</span>
+  }
+}</pre></div>
+   <div class="cb"><div class="lbl">.github/workflows/terraform.yml y terraform-destroy.yml: el mismo cambio en ambos</div>
+<pre>    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+<span class="d">-     ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}</span>
+<span class="a">+     ARM_USE_OIDC: "true"</span>
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+    ...
+<span class="d">-   - uses: actions/checkout@v3</span>
+<span class="d">-   - uses: hashicorp/setup-terraform@v1</span>
+<span class="a">+   - uses: actions/checkout@v4</span>
+<span class="a">+   - uses: hashicorp/setup-terraform@v3</span></pre></div>
+   <div class="cb"><div class="lbl">Aplicar el cambio de backend, formatear, subir y ejecutar</div>
+<pre>cd Terraform-iac-aks-main
+sed -i "s/stfmraks5531/$SA/; s/containerfmraks5531/$CT/" backend.tf
+<span class="c"># agrega a mano use_oidc = true en backend.tf y edita los dos workflows</span>
+terraform fmt                         <span class="c"># el workflow corre fmt -check y falla si no</span>
+git checkout main
+git commit -am "Migra Terraform a OIDC"
+git push
+gh workflow run "Terraform Apply" -R $GH_USER/Terraform-iac-aks-main
+gh run watch -R $GH_USER/Terraform-iac-aks-main</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c4a"><span>El run termina en verde; el paso Init muestra <code>Successfully configured the backend "azurerm"</code></span></label>
+    <label class="chk"><input type="checkbox" id="c4b"><span><code>az aks show -g $RG -n $AKS --query provisioningState</code> → <code>"Succeeded"</code></span></label>
+    <label class="chk"><input type="checkbox" id="c4c"><span><code>az storage blob list -c $CT --account-name $SA --auth-mode key -o table</code> muestra <code>terraform.tfstate</code></span></label>
+   </div>
+   <div class="box"><h4>Errores típicos</h4><ul><li><code>AADSTS70021</code>: subject mal escrito o corriste desde otra rama</li><li><code>AuthorizationFailed</code> en roleAssignments: falta RBAC Administrator</li><li><code>fmt -check</code> en rojo: olvidaste <code>terraform fmt</code></li></ul></div>
+   <div class="box sr"><h4>Qué pasó por debajo</h4><p><code>id-token: write</code> deja que el runner pida un JWT a GitHub. <code>ARM_USE_OIDC</code> hace que azurerm lo canjee en Entra ID por un token de acceso, que vale una hora.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m4b" data-t="Infra con CLI" data-via="b"><div class="wrap">
+ <div class="sh"><div class="num">4B</div><div>
+  <span class="vtag">Vía B</span>
+  <h2>Misión 4B: crear AKS + ACR con Terraform CLI desde tu terminal</h2>
+  <p class="lead">Mismo código y mismo backend que el workflow. Tú ejecutas, con tu propio <code>az login</code>, y las variables salen de un <code>terraform.tfvars</code> en lugar de los secrets del repo.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p4">backend</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p9b">Terraform CLI</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">1 · Autenticación: forzar tu usuario de az, sin variables de un SP</div>
+<pre>cd Terraform-iac-aks-main
+unset ARM_CLIENT_ID ARM_CLIENT_SECRET ARM_USE_OIDC
+export ARM_SUBSCRIPTION_ID=$SUB
+az account show --query user.name -o tsv   <span class="c"># con esta identidad aplicarás</span></pre></div>
+   <div class="cb"><div class="lbl">2 · backend.tf con tus nombres (un backend no acepta variables)</div>
+<pre>sed -i "s/stfmraks5531/$SA/; s/containerfmraks5531/$CT/" backend.tf
+grep -E "storage_account_name|container_name" backend.tf</pre></div>
+   <div class="cb"><div class="lbl">3 · terraform.tfvars: reemplaza a los secrets del repo (ya está en .gitignore)</div>
+<pre>cat &gt; terraform.tfvars &lt;&lt;EOF
+subscription_id      = "$SUB"
+location             = "West US 2"
+resource_group_name  = "$RG"
+storage_account_name = "$SA"
+container_name       = "$CT"
+aks_cluster_name     = "$AKS"
+acr_name             = "$ACR"
+EOF</pre></div>
+   <div class="cb"><div class="lbl">4 · Ciclo de vida: lo mismo que hace terraform.yml</div>
+<pre>terraform init                <span class="c"># conecta al backend azurerm</span>
+terraform fmt -recursive
+terraform validate
+terraform plan -out tfplan    <span class="c"># guarda el plan exacto</span>
+terraform show tfplan         <span class="c"># revísalo: VNet, subnet, NSG, AKS, ACR, AcrPull</span>
+terraform apply tfplan        <span class="c"># ~10 min por el AKS</span>
+terraform output
+terraform state list</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c4d"><span><code>terraform init</code> muestra <code>Successfully configured the backend "azurerm"</code></span></label>
+    <label class="chk"><input type="checkbox" id="c4e"><span><code>terraform apply</code> termina con <code>Apply complete!</code> y <code>terraform output</code> muestra <code>acr_url</code></span></label>
+    <label class="chk"><input type="checkbox" id="c4f"><span><code>az storage blob list -c $CT --account-name $SA --auth-mode key -o table</code> muestra <code>terraform.tfstate</code></span></label>
+   </div>
+   <div class="box"><h4>Errores típicos</h4><ul><li><b>AuthorizationFailed</b> en <code>roleAssignments</code>: tu usuario necesita Owner o User Access Administrator sobre el RG para crear el <code>AcrPull</code></li><li><b>No value for required variable</b>: no se creó el <code>terraform.tfvars</code></li><li><b>Backend configuration changed</b>: <code>terraform init -reconfigure</code></li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Sin tfvars, la CLI usaría los defaults de <code>variables.tf</code> (<code>containerpvb</code>, <code>akspvb</code>, <code>acrpvb</code>) y crearía recursos con otros nombres. Y lo que apliques desde la CLI debe ir al repo: el próximo apply del workflow revertiría lo que no esté commiteado.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m5" data-t="App a OIDC" data-via="a"><div class="wrap">
+ <div class="sh"><div class="num">5</div><div>
+  <span class="vtag">Vía A</span>
+  <h2>Misión 5: migrar build-deploy a azure/login y publicar el producer</h2>
+  <p class="lead">Mismo principio, ahora con la action oficial. De paso construimos solo amd64, que es la arquitectura de los nodos.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p9">workflows</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p10">AKS</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">.github/workflows/build-deploy.yml</div>
+<pre>env:
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+<span class="d">- ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}</span>
+  ...
+<span class="c"># En el job build Y en el job deploy:</span>
+<span class="d">-     - name: Log in to Azure</span>
+<span class="d">-       run: |</span>
+<span class="d">-         az login --service-principal -u $ARM_CLIENT_ID -p $ARM_CLIENT_SECRET --tenant $ARM_TENANT_ID</span>
+<span class="a">+     - name: Log in to Azure</span>
+<span class="a">+       uses: azure/login@v2</span>
+<span class="a">+       with:</span>
+<span class="a">+         client-id: ${{ secrets.AZURE_CLIENT_ID }}</span>
+<span class="a">+         tenant-id: ${{ secrets.AZURE_TENANT_ID }}</span>
+<span class="a">+         subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}</span>
+
+<span class="c"># En Build and push:</span>
+<span class="d">-   docker buildx build --platform linux/amd64,linux/arm64 -t ...</span>
+<span class="a">+   docker buildx build --platform linux/amd64 -t ...</span></pre></div>
+   <div class="cb"><div class="lbl">Subir y ejecutar</div>
+<pre>cd ../GitHubActions-producer-main
+git commit -am "Migra build-deploy a OIDC"
+git push
+gh workflow run build-deploy.yml -R $GH_USER/GitHubActions-producer-main
+gh run watch -R $GH_USER/GitHubActions-producer-main</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c5a"><span>Jobs <code>build</code> y <code>deploy</code> en verde</span></label>
+    <label class="chk"><input type="checkbox" id="c5b"><span><code>az acr repository show-tags -n $ACR --repository producer -o table</code> → <code>latest</code></span></label>
+    <label class="chk"><input type="checkbox" id="c5c"><span>Tras <code>az aks get-credentials -g $RG -n $AKS --overwrite-existing</code>, <code>kubectl get pods</code> muestra producer y rabbitmq en <code>Running</code></span></label>
+   </div>
+   <div class="box"><h4>Si el pod queda en ImagePullBackOff</h4><p>El rol <code>AcrPull</code> de la identidad kubelet no se creó. Revisa el apply de la misión 4: <code>az role assignment list --scope $(az acr show -n $ACR --query id -o tsv) -o table</code>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m5b" data-t="App con CLI" data-via="b"><div class="wrap">
+ <div class="sh"><div class="num">5B</div><div>
+  <span class="vtag">Vía B</span>
+  <h2>Misión 5B: construir la imagen y desplegar el producer sin workflow</h2>
+  <p class="lead">El equivalente manual a los jobs <code>build</code> y <code>deploy</code> de <code>build-deploy.yml</code>. ACR construye la imagen en la nube, así que no necesitas Docker local.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p9b">Terraform CLI</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p10">AKS</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">build: imagen amd64 directo en ACR</div>
+<pre>cd ../GitHubActions-producer-main
+export ACR_NAME=$ACR                  <span class="c"># el deployment.yaml usa ${ACR_NAME}</span>
+az acr build --registry $ACR_NAME --image producer:latest --platform linux/amd64 .</pre></div>
+   <div class="cb"><div class="lbl">deploy: lo mismo que hace el job deploy</div>
+<pre>az aks get-credentials --resource-group $RG --name $AKS --overwrite-existing
+envsubst &lt; k8s/producer/deployment.yaml | kubectl apply -f -
+kubectl apply -f k8s/producer/service.yaml
+kubectl apply -f k8s/rabbit-mq/
+kubectl rollout status deploy/producer-deployment</pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c5d"><span><code>az acr repository show-tags -n $ACR --repository producer -o table</code> → <code>latest</code></span></label>
+    <label class="chk"><input type="checkbox" id="c5e"><span><code>kubectl get pods</code> muestra producer y rabbitmq en <code>Running</code></span></label>
+   </div>
+   <div class="box"><h4>Si el pod queda en ImagePullBackOff</h4><p>Revisa que <code>envsubst</code> reemplazó el nombre: <code>kubectl get deploy producer-deployment -o jsonpath='{..image}'</code> debe mostrar <code>&lt;tu ACR&gt;.azurecr.io/producer:latest</code>, no <code>${ACR_NAME}</code>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m6" data-t="Prueba"><div class="wrap">
+ <div class="sh"><div class="num">6</div><div>
+  <h2>Misión 6: prueba de punta a punta del producer a la cola</h2>
+  <p class="lead">El controller <code>POST /produce</code> publica en el exchange <code>myTopicExchange</code> con routing key <code>myRoutingKey.messages</code>; el binding <code>myRoutingKey.#</code> lo deja en <code>myQueue</code>. Es igual en las dos vías.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p11">probar</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Enviar y comprobar</div>
+<pre>kubectl get svc                       <span class="c"># espera a que EXTERNAL-IP deje de estar &lt;pending&gt;</span>
+IP=$(kubectl get svc producer-service -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+
+for i in 1 2 3; do
+  curl -s -X POST "http://$IP:8080/produce?message=hola-lab-$i"; echo
+done
+<span class="o">Message(hola-lab-1) has been produced.</span>
+
+kubectl logs deploy/producer-deployment --tail=5
+kubectl exec deploy/rabbitmq-deployment -- rabbitmqctl list_queues name messages
+<span class="o">myQueue   3</span></pre></div>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c6a"><span>Tres respuestas <code>has been produced</code></span></label>
+    <label class="chk"><input type="checkbox" id="c6b"><span><code>myQueue</code> muestra 3 mensajes (captura para el entregable)</span></label>
+   </div>
+   <div class="box sr"><h4>Para discutir</h4><p>Los services de producer y RabbitMQ son <code>LoadBalancer</code> públicos, y RabbitMQ usa <code>user/user</code> en el manifiesto y en <code>application.properties</code>. ¿Cómo lo dejarían con ClusterIP, un Ingress y un Secret?</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m7" data-t="Romperlo"><div class="wrap">
+ <div class="sh"><div class="num">7</div><div>
+  <h2>Misión 7: romperlo a propósito y diagnosticar</h2>
+  <p class="lead">Dos fallas reales. Primero predice el error, después confírmalo.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div data-via="a">
+    <h3>Reto A · OIDC rechaza otra rama</h3>
+<pre>cd ../Terraform-iac-aks-main
+git checkout -b lab-break &amp;&amp; git push -u origin lab-break
+gh workflow run "Terraform Apply" --ref lab-break -R $GH_USER/Terraform-iac-aks-main
+gh run watch -R $GH_USER/Terraform-iac-aks-main</pre>
+    <p>Falla en <b>Terraform Init</b> con <code>AADSTS70021: No matching federated identity record found</code>: el token trae <code>ref:refs/heads/lab-break</code> y Entra ID solo confía en <code>main</code>.</p>
+   </div>
+   <div data-via="b">
+    <h3>Reto A · Drift: alguien cambia la infra a mano</h3>
+<pre>cd ../Terraform-iac-aks-main
+<span class="c"># Un cambio por fuera de Terraform (portal, CLI, otro equipo)</span>
+az aks update -g $RG -n $AKS --tags Environment=Manual
+
+terraform plan
+<span class="o">  ~ tags = {
+      ~ "Environment" = "Manual" -&gt; "Development"
+    }
+Plan: 0 to add, 1 to change, 0 to destroy.</span>
+
+terraform apply -auto-approve         <span class="c"># Terraform vuelve a lo que dice el código</span></pre>
+    <p><code>kubernetes.tf</code> declara <code>Environment = "Development"</code>. El plan detecta la diferencia entre el estado real y el código, y el apply la revierte.</p>
+   </div>
+   <h3>Reto B · El nodo se queda sin CPU</h3>
+<pre>kubectl scale deployment producer-deployment --replicas=4
+kubectl get pods
+kubectl describe pod -l app=producer | grep -A3 Events
+kubectl describe node | grep -A8 "Allocated resources"
+kubectl scale deployment producer-deployment --replicas=1</pre>
+   <p>Cada réplica pide <code>500m</code> de CPU y un D2s_v3 tiene 2 vCPU, menos lo que reservan el sistema y RabbitMQ: algunas réplicas quedan <code>Pending</code> con <code>Insufficient cpu</code>.</p>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk" data-via="a"><input type="checkbox" id="c7a"><span>Encontraste <code>AADSTS70021</code> en el log del run y explicas por qué</span></label>
+    <label class="chk" data-via="b"><input type="checkbox" id="c7c"><span><code>terraform plan</code> mostró <code>1 to change</code> y, tras el apply, un nuevo plan dice <code>No changes</code></span></label>
+    <label class="chk"><input type="checkbox" id="c7b"><span>Viste <code>Insufficient cpu</code> y volviste a 1 réplica</span></label>
+   </div>
+   <div class="box sr"><h4>Preguntas para seniors</h4><ul>
+    <li data-via="a">¿Cómo permitirían PRs sin abrir todas las ramas? (subject <code>pull_request</code> o <code>environment</code>)</li>
+    <li data-via="b">¿Cómo detectarían drift sin esperar al próximo apply? (un <code>terraform plan -detailed-exitcode</code> programado)</li>
+    <li>¿Escalar nodos o bajar requests? (cluster autoscaler frente a requests calibrados con métricas)</li>
+   </ul></div>
+   <p data-via="a"><button class="copy" style="position:static" type="button" id="cleanup-branch">Copiar: borrar rama lab-break</button></p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m8" data-t="Limpieza" data-via="a"><div class="wrap">
+ <div class="sh"><div class="num">8</div><div>
+  <span class="vtag">Vía A</span>
+  <h2>Misión 8: destruir con el workflow y borrar el bootstrap</h2>
+  <p class="lead">En orden inverso: lo que creó Terraform con Terraform, y después lo que creaste a mano.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p12">costos y limpieza</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Limpieza completa</div>
+<pre><span class="c"># 1. Cargas de Kubernetes (liberan las IPs públicas)</span>
+kubectl delete -f ../GitHubActions-producer-main/k8s/producer/ -f ../GitHubActions-producer-main/k8s/rabbit-mq/
+
+<span class="c"># 2. Infra creada por Terraform (workflow ya migrado a OIDC)</span>
+gh workflow run "Terraform Destroy" -R $GH_USER/Terraform-iac-aks-main
+gh run watch -R $GH_USER/Terraform-iac-aks-main
+
+<span class="c"># 3. Bootstrap manual: RG con el backend y la identidad</span>
+az group delete --name $RG --yes
+az ad app delete --id $APP_ID</pre></div>
+   <p>¿Solo una pausa hasta la próxima sesión? Usa <code>az aks stop -g $RG -n $AKS</code> en lugar del paso 2.</p>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c8a"><span>Terraform Destroy en verde</span></label>
+    <label class="chk"><input type="checkbox" id="c8b"><span><code>az group exists -n $RG</code> → <code>false</code> y no queda ningún RG <code>MC_*</code></span></label>
+    <label class="chk"><input type="checkbox" id="c8c"><span><code>az ad app show --id $APP_ID</code> responde que no existe</span></label>
+   </div>
+   <div class="box sr"><h4>Por qué este orden</h4><p>Si borras el RG primero desaparece el tfstate y <code>terraform destroy</code> ya no sabe qué destruir.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band m" id="m8b" data-t="Limpieza CLI" data-via="b"><div class="wrap">
+ <div class="sh"><div class="num">8B</div><div>
+  <span class="vtag">Vía B</span>
+  <h2>Misión 8B: destruir con Terraform CLI y borrar el bootstrap</h2>
+  <p class="lead">El equivalente a <code>terraform-destroy.yml</code>, pero con un plan de destrucción que revisas antes de aplicar.</p>
+  <p class="topics">Temas: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p9b">Terraform CLI</a> · <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p12">costos y limpieza</a></p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Limpieza completa</div>
+<pre><span class="c"># 1. Cargas de Kubernetes (liberan las IPs públicas)</span>
+kubectl delete -f ../GitHubActions-producer-main/k8s/producer/ -f ../GitHubActions-producer-main/k8s/rabbit-mq/
+
+<span class="c"># 2. Infra creada por Terraform</span>
+cd ../Terraform-iac-aks-main
+terraform plan -destroy -out destroy.tfplan
+terraform apply destroy.tfplan
+
+<span class="c"># 3. Bootstrap manual: RG con el backend</span>
+az group delete --name $RG --yes
+rm -f terraform.tfvars tfplan destroy.tfplan
+git checkout backend.tf                <span class="c"># deja backend.tf como en el repo</span></pre></div>
+   <p>¿Solo una pausa hasta la próxima sesión? Usa <code>az aks stop -g $RG -n $AKS</code> en lugar del paso 2.</p>
+  </div>
+  <div class="side">
+   <div class="box ok"><h4>Criterio de éxito</h4>
+    <label class="chk"><input type="checkbox" id="c8d"><span><code>terraform apply destroy.tfplan</code> termina con <code>Destroy complete!</code></span></label>
+    <label class="chk"><input type="checkbox" id="c8e"><span><code>az group exists -n $RG</code> → <code>false</code> y no queda ningún RG <code>MC_*</code></span></label>
+    <label class="chk"><input type="checkbox" id="c8f"><span><code>git status</code> en Terraform-iac-aks-main no muestra cambios</span></label>
+   </div>
+   <div class="box sr"><h4>Por qué este orden</h4><p>Si borras el RG primero desaparece el tfstate y <code>terraform destroy</code> ya no sabe qué destruir.</p></div>
+  </div>
+ </div>
+</div></section>
+
+</main>
+
+<footer class="band"><div class="wrap">
+ <p>Basado en el manual del bootcamp y en los workflows reales de BootcampMicroservicios/Terraform-iac-aks-main (<code>terraform.yml</code>, <code>terraform-destroy.yml</code>) y BootcampMicroservicios/GitHubActions-producer-main (<code>build-deploy.yml</code>). Los cambios de YAML de la vía A son la propuesta del laboratorio; los repos originales siguen usando client secret. La vía B sigue el <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU#p9b">paso 9B del taller</a>. Teoría paso a paso: <a href="https://claude.ai/artifact/PtSqUYwkmnnkMyfSXBD4eU">infografía del taller</a>. El progreso y la vía elegida se guardan solo en este navegador.</p>
+</div></footer>
+
+<script>
+{
+ const KEY = 'lab-aks-oidc-progress';
+ const VKEY = 'lab-aks-via';
+ const boxes = [...document.querySelectorAll('label.chk input')];
+ const secs = [...document.querySelectorAll('section.m')];
+ const radios = [...document.querySelectorAll('input[name=via]')];
+ const strips = document.getElementById('strips');
+ let saved = {};
+ try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+ for (const b of boxes) if (saved[b.id]) b.checked = true;
+ let via = 'a';
+ try { if (localStorage.getItem(VKEY) === 'b') via = 'b'; } catch {}
+
+ const inVia = el => { const v = el.closest('[data-via]'); return !v || v.dataset.via === via; };
+
+ const draw = () => {
+  document.body.classList.toggle('via-a', via === 'a');
+  document.body.classList.toggle('via-b', via === 'b');
+  for (const r of radios) r.checked = r.value === via;
+  document.getElementById('vialbl').textContent = via === 'a' ? 'Vía A · GitHub Actions + OIDC' : 'Vía B · Terraform CLI';
+  const vis = boxes.filter(inVia);
+  const done = vis.filter(b => b.checked).length;
+  document.getElementById('cnt').textContent = done;
+  document.getElementById('tot').textContent = vis.length;
+  document.getElementById('fill').style.width = (vis.length ? 100 * done / vis.length : 0) + '%';
+  strips.innerHTML = secs.filter(inVia).map(s => {
+   const own = [...s.querySelectorAll('label.chk input')].filter(inVia);
+   const k = own.filter(b => b.checked).length;
+   const ok = own.length && k === own.length;
+   return `<li><a href="#${s.id}" class="${ok ? 'done' : ''}"><b>${s.querySelector('.num').textContent}</b><span>${s.dataset.t}</span><span>${ok ? 'lista' : k + '/' + own.length}</span></a></li>`;
+  }).join('');
+ };
+ const save = () => {
+  const o = {}; for (const b of boxes) if (b.checked) o[b.id] = 1;
+  try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {}
+ };
+ document.addEventListener('change', e => {
+  if (e.target.matches('label.chk input')) { save(); draw(); }
+  if (e.target.name === 'via') { via = e.target.value; try { localStorage.setItem(VKEY, via); } catch {} draw(); }
+ });
+ document.getElementById('reset').addEventListener('click', () => {
+  for (const b of boxes) if (inVia(b)) b.checked = false; save(); draw();
+ });
+
+ const copyBtn = (btn, text) => btn.addEventListener('click', async () => {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text()); btn.textContent = 'Copiado'; }
+  catch { btn.textContent = 'Selecciona y copia'; }
+  setTimeout(() => { btn.textContent = old; }, 1600);
+ });
+ for (const p of document.querySelectorAll('.cb pre')) {
+  const b = document.createElement('button');
+  b.className = 'copy'; b.type = 'button'; b.textContent = 'Copiar';
+  copyBtn(b, () => p.innerText);
+  p.parentElement.appendChild(b);
+ }
+ copyBtn(document.getElementById('cleanup-branch'), () => 'git checkout main && git branch -D lab-break && git push origin --delete lab-break');
+ draw();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

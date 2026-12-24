@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taller Azure GitHub Actions Terraform</title>
+<meta name="claude:search" content="Infografía tipo taller, paso a paso, para desplegar infraestructura en Azure con Terraform y GitHub Actions usando OIDC (credenciales federadas), con backend de estado en Blob Storage, clúster AKS, ACR y un microservicio productor con RabbitMQ. Incluye los workflows reales del proyecto (apply, destroy y build-deploy) y la alternativa de aplicar todo con Terraform CLI desde la terminal (init, plan, apply, destroy). Empieza preparando WSL con Ubuntu, Java con SDKMAN, Maven, Git, gh y Podman. Cada paso trae objetivo, comandos copiables, verificación y una nota para seniors. Estilo sala de control: paneles gris acero, negro y rojo de alarma, con un diagrama del pipeline al inicio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#111416,#eef1f3);--mute:light-dark(#4a535b,#a3adb5);
+--panel:light-dark(#d5dbe0,#22282d);--line:light-dark(#b9c2c9,#343c43);--red:#e8251a;--card:light-dark(#f2f4f6,#1d2226);
+--code:#0f1215;--codeink:#e6edf3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:18px;margin-top:18px}
+p{margin:.5em 0;max-width:70ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--panel)}
+.hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero p{color:var(--mute);font-size:17px}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:18px}
+.kpis b{display:block;font:700 30px/1 "Inter Tight",sans-serif}
+.kpis span{font-size:13px;color:var(--mute)}
+svg.flow{width:100%;height:auto;display:block}
+nav{position:sticky;top:0;z-index:5;background:#111416;color:#fff;padding:0 max(5vw,16px)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{padding:12px 10px;text-decoration:none;font-size:14px;color:#cfd6dc}
+nav a:hover,nav a:focus-visible{color:#fff;box-shadow:inset 0 -3px var(--red);outline:none}
+.alert{background:var(--red);color:#fff}
+.alert .wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.alert strong{font:700 20px/1.2 "Inter Tight",sans-serif}
+.alert p{max-width:none;margin:4px 0}
+section.step{border-top:1px solid var(--line)}
+.sh{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:start}
+.num{font:700 52px/1 "Inter Tight",sans-serif;color:var(--red)}
+.lead{font-size:17px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;margin-top:16px}
+.side{display:grid;gap:12px;align-content:start}
+.box{background:var(--card);border:1px solid var(--line);padding:14px 16px;border-radius:6px}
+.box h4{margin:0 0 6px;font:600 15px/1.2 "Inter Tight",sans-serif}
+.box ul{margin:0;padding-left:18px}.box li{margin:3px 0}
+.box.sr{background:#111416;color:#eef1f3;border-color:#111416}
+.box.sr h4{color:#ff6a5f}
+.cb{position:relative;margin:10px 0}
+.cb .lbl{font-size:13px;color:var(--mute);margin-bottom:4px}
+pre{background:var(--code);color:var(--codeink);padding:14px 16px;border-radius:6px;margin:0;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto}
+pre .c{color:#7d8b97}
+pre .h{color:#ffb4ae}
+.copy{position:absolute;right:8px;top:24px;background:#2a3136;color:#fff;border:0;border-radius:4px;padding:6px 10px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:32px}
+.copy:hover{background:var(--red)}.copy:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em;background:var(--card);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Inter Tight",sans-serif}
+ol.portal{padding-left:20px}ol.portal li{margin:4px 0}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--panel);margin-right:6px}
+.tag.r{background:var(--red);color:#fff}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:18px}
+.summary div{background:var(--card);border:1px solid var(--line);padding:14px;border-radius:6px}
+.summary b{font-family:"Inter Tight",sans-serif;color:var(--red)}
+footer{background:var(--panel);font-size:14px;color:var(--mute)}
+@media(max-width:820px){.hero,.grid{grid-template-columns:minmax(0,1fr)}.sh{grid-template-columns:minmax(0,1fr)}.num{font-size:40px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Infra como código en Azure, desplegada por GitHub Actions</h1>
+   <p>Taller práctico: de un Windows con WSL y una suscripción vacía a un clúster AKS con un productor y RabbitMQ, usando Terraform con estado remoto en Blob Storage. Se puede aplicar de dos formas: con los workflows de GitHub Actions o con Terraform CLI desde tu terminal (paso 9B). Hoy los workflows autentican con client secret; el objetivo es OIDC entre GitHub y Microsoft Entra ID.</p>
+   <div class="kpis">
+    <div><b>15</b><span>pasos, de WSL a limpieza</span></div>
+    <div><b>2</b><span>repos (infra + app)</span></div>
+    <div><b>3</b><span>workflows</span></div>
+    <div><b>2</b><span>vías: Actions o CLI</span></div>
+    <div><b>westus2</b><span>región</span></div>
+   </div>
+  </div>
+  <svg class="flow" viewBox="0 0 640 400" role="img" aria-label="Flujo: desarrollador hace push a GitHub, GitHub Actions obtiene token OIDC, Entra ID lo intercambia, Terraform guarda estado en Blob y crea AKS y ACR, donde corren producer y RabbitMQ">
+   <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8251a"/></marker>
+   </defs>
+   <g font-family="Inter, sans-serif" font-size="13" fill="var(--ink)">
+    <!-- repos -->
+    <rect x="10" y="20" width="170" height="120" rx="8" fill="#111416"/>
+    <text x="24" y="44" fill="#fff" font-weight="600" font-size="14">GitHub</text>
+    <rect x="24" y="56" width="142" height="30" rx="4" fill="#2a3136"/><text x="34" y="76" fill="#e6edf3" font-size="12">Terraform-iac-aks</text>
+    <rect x="24" y="94" width="142" height="30" rx="4" fill="#2a3136"/><text x="34" y="114" fill="#e6edf3" font-size="12">producer (app)</text>
+    <!-- actions -->
+    <rect x="10" y="180" width="170" height="70" rx="8" fill="var(--bg)" stroke="#111416" stroke-width="2"/>
+    <text x="24" y="206" font-weight="600" font-size="14">GitHub Actions</text>
+    <text x="24" y="228" fill="var(--mute)" font-size="12">token OIDC (JWT)</text>
+    <path d="M95 140V176" stroke="#e8251a" stroke-width="2.5" marker-end="url(#ar)"/>
+    <!-- entra -->
+    <rect x="240" y="180" width="160" height="70" rx="8" fill="var(--bg)" stroke="#111416" stroke-width="2"/>
+    <text x="254" y="206" font-weight="600" font-size="14">Entra ID</text>
+    <text x="254" y="228" fill="var(--mute)" font-size="12">credencial federada</text>
+    <path d="M180 215H236" stroke="#e8251a" stroke-width="2.5" marker-end="url(#ar)"/>
+    <text x="186" y="206" fill="var(--mute)" font-size="11">intercambio</text>
+    <!-- azure -->
+    <rect x="440" y="20" width="190" height="370" rx="10" fill="#0e4d8f" opacity=".12"/>
+    <rect x="440" y="20" width="190" height="370" rx="10" fill="none" stroke="#0e4d8f" stroke-width="2"/>
+    <text x="454" y="44" font-weight="700" font-size="14" fill="#0e4d8f">aksResourceGroup</text>
+    <rect x="456" y="60" width="158" height="62" rx="6" fill="var(--bg)" stroke="var(--line)"/>
+    <text x="468" y="84" font-weight="600">Blob Storage</text>
+    <text x="468" y="104" fill="var(--mute)" font-size="12">terraform.tfstate</text>
+    <rect x="456" y="136" width="158" height="50" rx="6" fill="var(--bg)" stroke="var(--line)"/>
+    <text x="468" y="166" font-weight="600">ACR · imágenes</text>
+    <rect x="456" y="200" width="158" height="176" rx="6" fill="#111416"/>
+    <text x="468" y="224" fill="#fff" font-weight="600">AKS · aksfmr</text>
+    <rect x="468" y="238" width="134" height="40" rx="4" fill="#e8251a"/><text x="480" y="263" fill="#fff" font-size="12">producer :8080</text>
+    <rect x="468" y="288" width="134" height="40" rx="4" fill="#2a3136"/><text x="480" y="313" fill="#e6edf3" font-size="12">rabbitmq :15672</text>
+    <path d="M535 278V286" stroke="#fff" stroke-width="2"/>
+    <text x="468" y="356" fill="#a3adb5" font-size="11">kubectl / az aks</text>
+    <!-- arrows to azure -->
+    <path d="M400 205C425 205 425 95 452 92" fill="none" stroke="#e8251a" stroke-width="2.5" marker-end="url(#ar)"/>
+    <path d="M400 225C428 225 428 160 452 160" fill="none" stroke="#e8251a" stroke-width="2.5" marker-end="url(#ar)"/>
+    <path d="M400 240C428 240 428 290 452 290" fill="none" stroke="#e8251a" stroke-width="2.5" marker-end="url(#ar)"/>
+    <text x="250" y="276" fill="var(--mute)" font-size="12">terraform init / plan / apply</text>
+    <text x="250" y="294" fill="var(--mute)" font-size="12">docker push · kubectl apply</text>
+    <!-- dev -->
+    <circle cx="60" cy="320" r="18" fill="var(--panel)" stroke="#111416" stroke-width="2"/>
+    <path d="M30 380c4-22 16-30 30-30s26 8 30 30" fill="var(--panel)" stroke="#111416" stroke-width="2"/>
+    <text x="104" y="340" font-weight="600">Dev</text>
+    <text x="104" y="358" fill="var(--mute)" font-size="12">git push main</text>
+    <text x="104" y="376" fill="var(--mute)" font-size="12">o terraform CLI local</text>
+    <path d="M60 300V254" stroke="#111416" stroke-width="2" stroke-dasharray="4 4"/>
+   </g>
+  </svg>
+ </div>
+</header>
+
+<nav aria-label="Pasos"><div class="scroll">
+ <a href="#p0a">0A WSL</a><a href="#p0">0B Requisitos</a><a href="#p1">1 Ambiente</a><a href="#p2">2 Resource group</a><a href="#p3">3 Providers</a><a href="#p4">4 Backend tfstate</a><a href="#p5">5 Service principal</a><a href="#p6">6 OIDC</a><a href="#p7">7 Repos</a><a href="#p8">8 Secrets</a><a href="#p9">9 Pipeline</a><a href="#p9b">9B Terraform CLI</a><a href="#p10">10 Operar AKS</a><a href="#p11">11 Probar</a><a href="#p12">12 Costos y limpieza</a>
+</div></nav>
+
+<div class="band alert">
+ <div class="wrap">
+  <strong>Antes de empezar</strong>
+  <div>
+   <p>En esta infografía todos los IDs, llaves y passwords están reemplazados por marcadores como <b>&lt;SUBSCRIPTION_ID&gt;</b>, <b>&lt;APP_ID&gt;</b> o <b>&lt;STORAGE_KEY&gt;</b>. Nunca pegues valores reales en documentación, wikis ni chats: rota cualquier secreto que ya haya quedado expuesto.</p>
+  </div>
+ </div>
+</div>
+
+<main>
+
+<section class="band step" id="p0a"><div class="wrap">
+ <div class="sh"><div class="num">0A</div><div>
+  <h2>Preparar WSL: Ubuntu, Java, Git, gh y Podman en Windows</h2>
+  <p class="lead">Todo el taller corre dentro de Ubuntu en WSL 2. Son nueve pasos: los dos primeros y el 8 se ejecutan en PowerShell como administrador, el resto dentro de Ubuntu.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <h3>1 · Instalar WSL con Ubuntu <span class="tag">PowerShell admin</span></h3>
+   <div class="cb"><div class="lbl">Instala WSL 2 y Ubuntu en un solo comando; reinicia Windows al terminar</div>
+<pre>wsl --install -d Ubuntu</pre></div>
+
+   <h3>2 · Habilitar las características de Windows <span class="tag">PowerShell admin</span></h3>
+   <p>Solo si el paso 1 falla o la máquina tiene políticas que lo bloquean: activa a mano el subsistema y la plataforma de máquina virtual que usa WSL 2.</p>
+   <div class="cb"><div class="lbl">Habilitar, actualizar el kernel de WSL y reiniciar WSL</div>
+<pre>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+<span class="c"># reinicia Windows antes de seguir</span>
+wsl --update
+wsl --shutdown</pre></div>
+
+   <h3>3 · Verificar que es WSL 2</h3>
+   <div class="cb"><div class="lbl">En PowerShell, y después dentro de Ubuntu</div>
+<pre>wsl -l -v                  <span class="c"># Ubuntu debe mostrar VERSION 2</span>
+wsl --status
+<span class="c"># dentro de Ubuntu:</span>
+uname -r                   <span class="c"># termina en microsoft-standard-WSL2</span>
+cat /etc/os-release</pre></div>
+
+   <h3>4 · Crear tu usuario con sudo <span class="tag">Ubuntu como root</span></h3>
+   <div class="cb"><div class="lbl">Si Ubuntu abrió como root; usa el mismo usuario en los tres comandos</div>
+<pre>adduser &lt;usuario&gt;
+usermod -aG sudo &lt;usuario&gt;
+printf '[user]\ndefault=&lt;usuario&gt;\n' &gt;&gt; /etc/wsl.conf
+exit
+<span class="c"># en PowerShell: reinicia la distro para que tome el usuario por defecto</span>
+wsl --terminate Ubuntu</pre></div>
+
+   <h3>5 · Actualizar el sistema y las herramientas base</h3>
+   <div class="cb"><div class="lbl">Paquetes base y SDKMAN (gestor de versiones de Java y Maven)</div>
+<pre>sudo apt update &amp;&amp; sudo apt upgrade -y
+sudo apt install -y build-essential git curl unzip zip jq
+
+curl -s "https://get.sdkman.io" | bash
+source ~/.sdkman/bin/sdkman-init.sh
+sdk version</pre></div>
+
+   <h3>6 · Instalar Java y Maven</h3>
+   <div class="cb"><div class="lbl">Java 21 (para el producer) y Maven</div>
+<pre>sdk list java | grep -E "tem\s" | head -20   <span class="c"># identificadores Temurin disponibles</span>
+sdk install java 21-tem                      <span class="c"># si no existe, usa el id exacto, p. ej. 21.0.x-tem</span>
+sdk install maven
+sdk list maven                               <span class="c"># versiones instaladas</span>
+sdk default maven &lt;versión&gt;                  <span class="c"># en el manual: 3.10.1</span>
+java -version &amp;&amp; mvn -version</pre></div>
+   <div class="cb"><div class="lbl">Java 25 en paralelo (opcional, para otros proyectos)</div>
+<pre>sdk install java &lt;25.x.x-tem&gt;
+sdk use java &lt;25.x.x-tem&gt;        <span class="c"># solo en esta terminal</span>
+sdk default java &lt;21.x.x-tem&gt;    <span class="c"># deja 21 como predeterminado</span></pre></div>
+   <p>IntelliJ: agrega ambos JDK en Project Structure → SDKs (están en <code>~/.sdkman/candidates/java/</code>) y elige el que corresponda a cada proyecto.</p>
+
+   <h3>7 · Instalar gh y configurar Git</h3>
+   <div class="cb"><div class="lbl">Identidad de Git, rama por defecto y login en GitHub</div>
+<pre>sudo apt update
+sudo apt install -y gh
+git config --global user.name "Tu Nombre"
+git config --global user.email "tu_correo"
+git config --global init.defaultBranch main
+gh auth login
+mkdir -p ~/projects &amp;&amp; cd ~/projects</pre></div>
+
+   <h3>8 · Activar systemd en wsl.conf</h3>
+   <div class="cb"><div class="lbl">Reemplaza wsl.conf completo (incluye el usuario del paso 4)</div>
+<pre>sudo tee /etc/wsl.conf &lt;&lt;'EOF'
+[boot]
+systemd=true
+
+[user]
+default=&lt;usuario&gt;
+
+[interop]
+appendWindowsPath = false
+EOF</pre></div>
+   <div class="cb"><div class="lbl">Reinicia la distro <span class="tag">PowerShell</span></div>
+<pre>wsl --terminate Ubuntu
+wsl -d Ubuntu</pre></div>
+
+   <h3>9 · Podman como motor de contenedores</h3>
+   <div class="cb"><div class="lbl">Podman rootless con un socket compatible con Docker</div>
+<pre>sudo apt install -y podman podman-compose
+podman run --rm docker.io/library/hello-world
+systemctl --user enable --now podman.socket
+echo 'export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock' &gt;&gt; ~/.bashrc
+source ~/.bashrc
+echo $DOCKER_HOST
+podman login docker.io</pre></div>
+   <div class="cb"><div class="lbl">Para este taller: probar el producer en local y subir la imagen a ACR con Podman</div>
+<pre><span class="c"># RabbitMQ local, con la misma imagen y credenciales del manifiesto k8s</span>
+podman run -d --name rabbit -p 5672:5672 -p 15672:15672 \
+  -e RABBITMQ_DEFAULT_USER=user -e RABBITMQ_DEFAULT_PASS=user \
+  docker.io/library/rabbitmq:4.1-rc-management
+cd ~/projects/GitHubActions-producer-main
+SPRING_RABBITMQ_HOST=localhost ./mvnw spring-boot:run
+
+<span class="c"># Imagen y push a ACR: az acr login necesita el CLI de docker, con Podman se usa un token</span>
+podman build -t &lt;ACR_NAME&gt;.azurecr.io/producer:latest .
+az acr login --name &lt;ACR_NAME&gt; --expose-token --query accessToken -o tsv \
+  | podman login &lt;ACR_NAME&gt;.azurecr.io -u 00000000-0000-0000-0000-000000000000 --password-stdin
+podman push &lt;ACR_NAME&gt;.azurecr.io/producer:latest</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><ul>
+    <li><code>wsl -l -v</code> → Ubuntu en <code>VERSION 2</code></li>
+    <li>Al abrir Ubuntu entras con tu usuario, no como root</li>
+    <li><code>java -version</code> → 21 · <code>mvn -version</code> responde</li>
+    <li><code>gh auth status</code> → logged in</li>
+    <li><code>systemctl --user status podman.socket</code> → active</li>
+    <li><code>podman run --rm docker.io/library/hello-world</code> imprime el saludo</li>
+   </ul></div>
+   <div class="box"><h4>Correcciones al manual</h4><ul>
+    <li>Los pasos 1 y 3 estaban vacíos: se completaron con <code>wsl --install</code> y las verificaciones.</li>
+    <li>Paso 4: <code>adduser</code> creaba un usuario y <code>usermod</code> daba sudo a otro con distinto nombre. Debe ser el mismo usuario en los tres comandos.</li>
+    <li><code>Exit</code> → <code>exit</code>: bash distingue mayúsculas.</li>
+    <li>El paso 4 agrega a <code>wsl.conf</code> con <code>&gt;&gt;</code> y el paso 8 lo reemplaza con <code>tee</code>. Por eso el paso 8 repite el bloque <code>[user]</code>.</li>
+    <li><code>sdk install java 21-tem</code> puede no existir como id: SDKMAN pide el identificador exacto de <code>sdk list java</code>.</li>
+    <li><code>mvn quarkus:dev</code> es para proyectos Quarkus. El producer es Spring Boot: <code>./mvnw spring-boot:run</code>.</li>
+    <li><code>hello-world</code> se escribe con registro completo: Podman puede pedir elegir registro con nombres cortos.</li>
+   </ul></div>
+   <div class="box sr"><h4>Nota senior</h4>
+    <p>El producer usa Spring Boot 3.3.5 con <code>java.version</code> 17. Compílalo con Java 21; Boot 3.3 no soporta oficialmente Java 25.</p>
+    <p><code>appendWindowsPath = false</code> saca el PATH de Windows de Ubuntu: los binarios de Windows (<code>code</code>, <code>explorer.exe</code>, un <code>az</code> instalado con choco) dejan de encontrarse por nombre. Por eso az, terraform y kubectl se instalan dentro de Ubuntu (paso 0B).</p>
+    <p>Trabaja en <code>~/projects</code>, no en <code>/mnt/c</code>: el disco de Windows es mucho más lento para Maven y git.</p>
+   </div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p0"><div class="wrap">
+ <div class="sh"><div class="num">0B</div><div>
+  <h2>Requisitos: cuenta, Terraform, Azure CLI y kubectl</h2>
+  <p class="lead">Herramientas locales para el bootstrap, para aplicar con Terraform CLI y para operar el clúster. Si seguiste el paso 0A, instálalas dentro de Ubuntu con los bloques de Linux / WSL.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <table class="stack">
+    <thead><tr><th>Qué</th><th>Para qué</th><th>Enlace</th></tr></thead>
+    <tbody>
+     <tr><td>Cuenta Azure gratuita</td><td>Suscripción donde vivirá todo</td><td><a href="https://azure.microsoft.com/es-es/pricing/purchase-options/azure-account">azure.microsoft.com</a></td></tr>
+     <tr><td>Terraform</td><td>Declarar y aplicar la infraestructura</td><td><a href="https://developer.hashicorp.com/terraform/install">developer.hashicorp.com</a></td></tr>
+     <tr><td>Azure CLI</td><td>Bootstrap manual: RG, storage, identidad</td><td><a href="https://learn.microsoft.com/es-es/cli/azure/install-azure-cli-windows?tabs=azure-cli">learn.microsoft.com</a></td></tr>
+     <tr><td>kubectl</td><td>Operar AKS (pasos 9B, 10 y 11)</td><td><a href="https://kubernetes.io/docs/tasks/tools/">kubernetes.io</a></td></tr>
+     <tr><td>GitHub CLI</td><td>Disparar workflows con <code>gh workflow run</code></td><td><a href="https://cli.github.com/">cli.github.com</a></td></tr>
+    </tbody>
+   </table>
+   <div class="cb"><div class="lbl">Instalación en Windows con Chocolatey (si no usas WSL)</div>
+<pre>choco install azure-cli
+choco install terraform</pre></div>
+   <div class="cb"><div class="lbl">kubectl en Linux / WSL</div>
+<pre>sudo snap install kubectl --classic
+kubectl version --client</pre></div>
+   <div class="cb"><div class="lbl">Azure CLI y Terraform en Linux / WSL (Ubuntu)</div>
+<pre><span class="c"># Azure CLI: script oficial de Microsoft para Debian/Ubuntu</span>
+curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+
+<span class="c"># Terraform: repositorio apt oficial de HashiCorp</span>
+wget -O- https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" \
+  | sudo tee /etc/apt/sources.list.d/hashicorp.list
+sudo apt update &amp;&amp; sudo apt install -y terraform
+
+az version &amp;&amp; terraform -version</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><ul><li><code>az version</code> responde</li><li><code>terraform -help</code> lista los subcomandos</li><li><code>kubectl version --client</code> muestra la versión</li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Fija la versión de Terraform y del provider <code>azurerm</code> (<code>required_version</code>, <code>required_providers</code>) para que local y runner usen lo mismo.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p1"><div class="wrap">
+ <div class="sh"><div class="num">1</div><div>
+  <h2>Preparar el ambiente y elegir la suscripción correcta</h2>
+  <p class="lead">Limpiar caché del CLI, iniciar sesión y confirmar en qué suscripción vas a crear recursos.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Azure CLI</div>
+<pre><span class="c"># Limpia la caché de Azure CLI</span>
+az cache purge
+<span class="c"># Extensiones disponibles (útil si algo falla tras actualizar)</span>
+az extension list-available
+<span class="c"># Login interactivo y suscripciones visibles</span>
+az login
+az account list --output table
+<span class="c"># Fijar la suscripción de trabajo</span>
+az account set --subscription &lt;SUBSCRIPTION_ID&gt;
+az account show --query id -o tsv</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><p><code>az account show</code> devuelve la suscripción esperada con <code>isDefault: true</code>.</p></div>
+   <div class="box sr"><h4>Nota senior</h4><p>El 90% de los “no tengo permisos” en este taller es estar parado en otra suscripción. Hazlo explícito siempre.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p2"><div class="wrap">
+ <div class="sh"><div class="num">2</div><div>
+  <h2>Crear el resource group que contendrá todo</h2>
+  <p class="lead">Un solo RG facilita permisos acotados y borrar todo al final con un comando.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Resource group</div>
+<pre>az group create --name aksResourceGroup --location westus2</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><p><code>"provisioningState": "Succeeded"</code> en la salida.</p></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Separa el RG del <b>backend de estado</b> del RG de la <b>carga</b>: así un <code>terraform destroy</code> o un <code>az group delete</code> no se lleva el tfstate.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p3"><div class="wrap">
+ <div class="sh"><div class="num">3</div><div>
+  <h2>Registrar los resource providers antes de crear recursos</h2>
+  <p class="lead">Una suscripción nueva no tiene todos los namespaces registrados; Terraform falla con errores poco claros si falta uno.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Inspeccionar y registrar</div>
+<pre><span class="c"># Estado de todos los providers</span>
+az provider list --query "[].{Provider:namespace, Status:registrationState}" --out table
+<span class="c"># Solo los registrados, ordenados</span>
+az provider list --query "sort_by([?registrationState=='Registered'].{Provider:namespace, Status:registrationState}, &amp;Provider)" --out table
+
+<span class="c"># Registrar los que usa el taller</span>
+az provider register --namespace Microsoft.Storage
+az provider register --namespace Microsoft.Batch
+az provider show --namespace Microsoft.Storage
+
+<span class="c"># Tipos, versiones de API y regiones de un recurso</span>
+az provider show --namespace Microsoft.Storage --query "resourceTypes[*].resourceType" --out table
+az provider show --namespace Microsoft.Storage --query "resourceTypes[?resourceType=='storageAccounts'].apiVersions | [0]" --out table
+az provider show --namespace Microsoft.Storage --query "resourceTypes[?resourceType=='storageAccounts'].locations | [0]" --out table</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><p><code>registrationState</code> pasa de <code>Registering</code> a <code>Registered</code> (puede tardar minutos).</p></div>
+   <div class="box"><h4>Providers típicos para AKS</h4><ul><li>Microsoft.ContainerService</li><li>Microsoft.ContainerRegistry</li><li>Microsoft.Network, Microsoft.Compute</li><li>Microsoft.Storage</li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Las versiones de API importan si usas el provider <code>azapi</code>. Referencia: <a href="https://learn.microsoft.com/en-us/azure/developer/terraform/get-started-azapi-resource">azapi resource</a> · <a href="https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/resource-providers-and-types">providers y tipos</a>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p4"><div class="wrap">
+ <div class="sh"><div class="num">4</div><div>
+  <h2>Backend remoto: storage account y container para el tfstate</h2>
+  <p class="lead">El estado de Terraform debe vivir fuera del runner, compartido y con bloqueo (lease de blob).</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Storage account y container</div>
+<pre>az storage account create --name stfmraks5531 \
+  --resource-group aksResourceGroup --location westus2 --sku Standard_LRS
+
+az storage container create --name containerfmraks5531 \
+  --account-name stfmraks5531 --public-access off</pre></div>
+   <div class="cb"><div class="lbl">Si el container falla por autorización: usar la llave de la cuenta</div>
+<pre>az storage account keys list --resource-group aksResourceGroup --account-name stfmraks5531
+
+az storage container create --name containerfmraks5531 --account-name stfmraks5531 \
+  --auth-mode key --account-key "&lt;STORAGE_KEY&gt;"
+az storage container exists --account-name stfmraks5531 --name containerfmraks5531 --account-key "&lt;STORAGE_KEY&gt;"
+az storage container list   --account-name stfmraks5531 --account-key "&lt;STORAGE_KEY&gt;"</pre></div>
+   <div class="cb"><div class="lbl">Cerrar el acceso público: el container del tfstate queda privado</div>
+<pre><span class="c"># 1. Container sin acceso anónimo</span>
+az storage container set-permission --name containerfmraks5531 \
+  --account-name stfmraks5531 --public-access off
+
+<span class="c"># 2. Bloquear el acceso público a blobs en toda la cuenta</span>
+az storage account update --name stfmraks5531 \
+  --resource-group aksResourceGroup --allow-blob-public-access false</pre></div>
+   <p>El manual original abría el container con <code>--public-access blob</code> para probar. Estos dos comandos lo revierten: primero el container, después la cuenta, para que nadie pueda volver a abrirlo.</p>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><ul><li><code>container exists</code> devuelve <code>"exists": true</code></li><li><code>az storage account show -n stfmraks5531 --query allowBlobPublicAccess</code> → <code>false</code></li></ul></div>
+   <div class="box"><h4>Bloque backend</h4>
+<pre>terraform {
+  backend "azurerm" {
+    resource_group_name  = "aksResourceGroup"
+    storage_account_name = "stfmraks5531"
+    container_name       = "containerfmraks5531"
+    key                  = "terraform.tfstate"
+    # use_oidc = true   ← agregar al migrar a OIDC
+  }
+}</pre><p>Así está hoy en <code>backend.tf</code>.</p></div>
+   <div class="box sr"><h4>Nota senior</h4><p>El tfstate guarda secretos en claro: container <b>privado</b>, versionado y soft delete activos, y acceso por RBAC (<code>Storage Blob Data Contributor</code>) en lugar de llaves. Docs: <a href="https://learn.microsoft.com/en-us/azure/storage/blobs/authorize-data-operations-cli">autorización en CLI</a> · <a href="https://learn.microsoft.com/en-us/azure/storage/blobs/assign-azure-role-data-access?tabs=portal">roles de datos</a>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p5"><div class="wrap">
+ <div class="sh"><div class="num">5</div><div>
+  <h2>Identidad del pipeline: service principal con rol acotado</h2>
+  <p class="lead">GitHub Actions actuará como esta identidad. El scope define el radio de daño.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Crear el SP con Contributor sobre el RG</div>
+<pre>az account show --query id -o tsv
+
+az ad sp create-for-rbac --name "myServicePrincipal" --role="Contributor" \
+  --scopes="/subscriptions/&lt;SUBSCRIPTION_ID&gt;/resourceGroups/aksResourceGroup"</pre></div>
+   <div class="cb"><div class="lbl">Ampliar permisos si Terraform necesita crear role assignments</div>
+<pre>az role assignment create --assignee "&lt;APP_ID&gt;" --role "Contributor" \
+  --scope "/subscriptions/&lt;SUBSCRIPTION_ID&gt;"
+<span class="h"># Owner solo si el código asigna roles (p. ej. AcrPull de AKS a ACR)</span>
+az role assignment create --assignee "&lt;APP_ID&gt;" --role "Owner" \
+  --scope "/subscriptions/&lt;SUBSCRIPTION_ID&gt;"
+az role assignment list --assignee "&lt;APP_ID&gt;"</pre></div>
+   <div class="cb"><div class="lbl">Prueba local de la identidad</div>
+<pre>az login --service-principal --username "&lt;APP_ID&gt;" --password "&lt;CLIENT_SECRET&gt;" --tenant "&lt;TENANT_ID&gt;"</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Guarda de la salida</h4><ul><li><code>appId</code> → AZURE_CLIENT_ID</li><li><code>tenant</code> → AZURE_TENANT_ID</li><li><code>password</code> → solo para la prueba local</li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Owner a nivel suscripción es demasiado. Si solo necesitas asignar <code>AcrPull</code>, usa <b>User Access Administrator</b> con condición, o <b>Role Based Access Control Administrator</b> acotado al RG.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p6"><div class="wrap">
+ <div class="sh"><div class="num">6</div><div>
+  <h2>Credencial federada OIDC: GitHub se autentica sin password</h2>
+  <p class="lead">Entra ID confía en tokens emitidos por GitHub para un repo y rama concretos. No hay secreto que rotar ni filtrar.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <h3>Opción A · Portal</h3>
+   <ol class="portal">
+    <li>Portal de Azure → Microsoft Entra ID → App registrations → tu app.</li>
+    <li>Certificates &amp; secrets → pestaña Federated credentials → Add credential.</li>
+    <li>Issuer: <b>GitHub Actions deploying Azure resources</b>.</li>
+    <li>Subject: <code>repo:&lt;org&gt;/&lt;repo&gt;:ref:refs/heads/&lt;rama&gt;</code></li>
+    <li>Nombre y descripción → Add.</li>
+   </ol>
+   <h3>Opción B · CLI</h3>
+   <div class="cb"><div class="lbl">Login con alcance a Microsoft Graph</div>
+<pre>az logout
+az login --scope "https://graph.microsoft.com/.default"
+az ad sp list --display-name "myServicePrincipal" --query "[].appId" -o tsv</pre></div>
+   <div class="cb"><div class="lbl">Una credencial por repo (infra y app)</div>
+<pre>az ad app federated-credential create --id "&lt;APP_ID&gt;" --parameters '{
+  "name": "credentialfederatedfmr",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:BootcampMicroservicios/Terraform-iac-aks-main:ref:refs/heads/main",
+  "audiences": ["api://AzureADTokenExchange"],
+  "description": "Federated credential for GitHub Actions"
+}'
+
+az ad app federated-credential create --id "&lt;APP_ID&gt;" --parameters '{
+  "name": "GitHubActions-producer-main",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:BootcampMicroservicios/GitHubActions-producer-main:ref:refs/heads/main",
+  "audiences": ["api://AzureADTokenExchange"],
+  "description": "Federated credential for GitHub Actions"
+}'</pre></div>
+   <div class="cb"><div class="lbl">Listar, inspeccionar y borrar</div>
+<pre>az ad app federated-credential list --id "&lt;APP_ID&gt;" \
+  --query "[].{Name:name, Subject:subject, Issuer:issuer, Audiences:audiences}" -o table
+az ad app federated-credential list --id "&lt;APP_ID&gt;" --query "[?name=='credentialfederatedfmr']"
+az ad app federated-credential delete --id "&lt;APP_ID&gt;" --federated-credential-id "credentialfederatedfmr"</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><p>La tabla de <code>federated-credential list</code> muestra issuer, subject y audience exactos. Un carácter distinto en el subject = <code>AADSTS70021</code>.</p><p>Si mueves el repo a otra cuenta u organización (como de <code>femero2</code> a <code>BootcampMicroservicios</code>), el subject cambia: hay que recrear la credencial.</p></div>
+   <div class="box"><h4>Subjects habituales</h4><ul><li>Rama: <code>…:ref:refs/heads/main</code></li><li>Pull request: <code>…:pull_request</code></li><li>Environment: <code>…:environment:prod</code></li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Usa <b>environments</b> de GitHub con reglas de aprobación y federa el subject <code>environment:prod</code>: así el apply a producción exige revisión humana.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p7"><div class="wrap">
+ <div class="sh"><div class="num">7</div><div>
+  <h2>Dos repositorios: infraestructura y artefacto</h2>
+  <p class="lead">Ciclos de vida distintos: la infra cambia poco y con revisión; la app se despliega a diario.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Repo de infraestructura (Terraform)</div>
+<pre>git init
+git add .
+git commit -m "Se agrega el proyecto"
+git branch -M main
+git remote add origin https://github.com/BootcampMicroservicios/Terraform-iac-aks-main.git
+git push -u origin main</pre></div>
+   <div class="cb"><div class="lbl">Repo del artefacto (producer)</div>
+<pre>git init
+git add .
+git commit -m "Se agrega el proyecto"
+git branch -M main
+git remote add origin https://github.com/BootcampMicroservicios/GitHubActions-producer-main.git
+git push -u origin main
+<span class="c"># Si te equivocaste de remoto</span>
+git remote set-url origin &lt;NEW_URL&gt;</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><p>El push a <code>main</code> dispara el workflow en la pestaña Actions.</p></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Agrega <code>.terraform/</code>, <code>*.tfstate*</code> y <code>*.tfvars</code> con datos sensibles al <code>.gitignore</code> antes del primer commit. Commitea <code>.terraform.lock.hcl</code>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p8"><div class="wrap">
+ <div class="sh"><div class="num">8</div><div>
+  <h2>Secrets y variables del repositorio en GitHub</h2>
+  <p class="lead">Settings → Secrets and variables → Actions. Los workflows leen todo desde <code>secrets.*</code>; la columna Tipo indica qué podría pasar a variables.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <table class="stack">
+    <thead><tr><th>Nombre</th><th>Valor</th><th>Tipo</th></tr></thead>
+    <tbody>
+     <tr><td><code>AZURE_CLIENT_ID</code></td><td>appId del service principal</td><td><span class="tag r">secret</span></td></tr>
+     <tr><td><code>AZURE_TENANT_ID</code></td><td>ID del tenant</td><td><span class="tag r">secret</span></td></tr>
+     <tr><td><code>AZURE_SUBSCRIPTION_ID</code></td><td>ID de la suscripción</td><td><span class="tag r">secret</span></td></tr>
+     <tr><td><code>AZURE_CLIENT_SECRET</code></td><td>Lo usan hoy los 3 workflows; sobra con OIDC</td><td><span class="tag r">migrar</span></td></tr>
+     <tr><td><code>RESOURCE_GROUP_NAME</code></td><td>aksResourceGroup</td><td><span class="tag">variable</span></td></tr>
+     <tr><td><code>STORAGE_ACCOUNT_NAME</code></td><td>stfmraks5531</td><td><span class="tag">variable</span></td></tr>
+     <tr><td><code>CONTAINER_NAME</code></td><td>containerfmraks5531</td><td><span class="tag">variable</span></td></tr>
+     <tr><td><code>AKS_CLUSTER_NAME</code></td><td>aksfmr</td><td><span class="tag">variable</span></td></tr>
+     <tr><td><code>ACR_NAME</code></td><td>nombre del registry (ambos repos)</td><td><span class="tag">variable</span></td></tr>
+     <tr><td><code>AZURE_RESOURCE_GROUP</code></td><td>aksResourceGroup (repo producer)</td><td><span class="tag">variable</span></td></tr>
+     <tr><td><code>AKS_NAME</code></td><td>aksfmr (repo producer)</td><td><span class="tag">variable</span></td></tr>
+    </tbody>
+   </table>
+  </div>
+  <div class="side">
+   <div class="box sr"><h4>Nota senior</h4><p>Con OIDC <b>AZURE_CLIENT_SECRET sobra</b>: bórralo del repo y de la app registration. Si lo mantienes, el pipeline puede caer en auth por secreto sin que lo notes.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p9"><div class="wrap">
+ <div class="sh"><div class="num">9</div><div>
+  <h2>Los tres workflows reales: apply, destroy y build-deploy</h2>
+  <p class="lead">Todos se disparan a mano (<code>workflow_dispatch</code>) desde la pestaña Actions o con <code>gh workflow run</code>.</p>
+ </div></div>
+ <table class="stack" style="margin-top:16px">
+  <thead><tr><th>Workflow</th><th>Repo</th><th>Qué hace</th><th>Auth hoy</th></tr></thead>
+  <tbody>
+   <tr><td><code>terraform.yml</code> · Terraform Apply</td><td>Terraform-iac-aks-main</td><td>init → fmt -check → plan → apply: VNet, subnet, NSG, AKS, ACR y rol AcrPull</td><td><span class="tag r">client secret</span></td></tr>
+   <tr><td><code>terraform-destroy.yml</code> · Terraform Destroy</td><td>Terraform-iac-aks-main</td><td>init → destroy -auto-approve con las mismas variables</td><td><span class="tag r">client secret</span></td></tr>
+   <tr><td><code>build-deploy.yml</code></td><td>GitHubActions-producer-main</td><td>build: imagen a ACR · deploy: <code>envsubst</code> + <code>kubectl apply</code> de producer y RabbitMQ</td><td><span class="tag r">client secret</span></td></tr>
+  </tbody>
+ </table>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Terraform-iac-aks-main/.github/workflows/terraform.yml</div>
+<pre>name: 'Terraform Apply'
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_location: "West US 2"
+      TF_VAR_resource_group_name: ${{ secrets.RESOURCE_GROUP_NAME }}
+      TF_VAR_storage_account_name: ${{ secrets.STORAGE_ACCOUNT_NAME }}
+      TF_VAR_container_name: ${{ secrets.CONTAINER_NAME }}
+      TF_VAR_aks_cluster_name: ${{ secrets.AKS_CLUSTER_NAME }}
+      TF_VAR_node_vm_size: "Standard_D2s_v3"
+      TF_VAR_vnet_cidr: "10.0.0.0/16"
+      TF_VAR_subnet_cidr: "10.0.1.0/24"
+      TF_VAR_service_cidr: "10.1.0.0/16"
+      TF_VAR_dns_service_ip: "10.1.0.10"
+      TF_VAR_acr_name: ${{ secrets.ACR_NAME }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v3
+    - uses: hashicorp/setup-terraform@v1
+    - name: Terraform Init
+      run: terraform init
+    - name: Terraform Format
+      run: terraform fmt -check
+    - name: Terraform Plan
+      run: terraform plan -input=false
+    - name: Terraform Apply
+      run: terraform apply -auto-approve -input=false</pre></div>
+   <div class="cb"><div class="lbl">GitHubActions-producer-main/.github/workflows/build-deploy.yml (pasos clave)</div>
+<pre>jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v3
+      - uses: docker/setup-buildx-action@v2
+      - name: Log in to Azure
+        run: az login --service-principal -u $ARM_CLIENT_ID -p $ARM_CLIENT_SECRET --tenant $ARM_TENANT_ID
+      - name: Log in to ACR
+        run: az acr login --name $ACR_NAME
+      - name: Build and push Docker image
+        run: docker buildx build --platform linux/amd64,linux/arm64 -t $ACR_NAME.azurecr.io/producer:latest --push .
+  deploy:
+    needs: build
+    steps:
+      - uses: azure/setup-kubectl@v3
+      - name: Log in to Azure
+        run: az login --service-principal -u $ARM_CLIENT_ID -p $ARM_CLIENT_SECRET --tenant $ARM_TENANT_ID
+      - name: Get AKS credentials
+        run: az aks get-credentials --resource-group $AZURE_RESOURCE_GROUP --name $AKS_NAME
+      - name: Deploy to AKS
+        run: |
+          envsubst &lt; k8s/producer/deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/producer/service.yaml --overwrite
+          kubectl apply -f k8s/rabbit-mq/ --overwrite</pre></div>
+   <div class="cb"><div class="lbl">Dispararlos desde la terminal</div>
+<pre><span class="c"># 1. Crear la infraestructura</span>
+gh workflow run "Terraform Apply"   -R BootcampMicroservicios/Terraform-iac-aks-main
+<span class="c"># 2. Construir la imagen y desplegar producer + RabbitMQ</span>
+gh workflow run build-deploy.yml    -R BootcampMicroservicios/GitHubActions-producer-main
+<span class="c"># 3. Al terminar: destruir la infraestructura</span>
+gh workflow run "Terraform Destroy" -R BootcampMicroservicios/Terraform-iac-aks-main
+
+<span class="c"># Seguir la ejecución en vivo</span>
+gh run watch -R BootcampMicroservicios/Terraform-iac-aks-main</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Qué crea Terraform</h4><ul><li>VNet <code>10.0.0.0/16</code> y subnet <code>10.0.1.0/24</code></li><li>AKS de 1 nodo <code>Standard_D2s_v3</code>, Azure CNI + network policy azure</li><li>ACR Basic con <code>admin_enabled = true</code></li><li>Rol <code>AcrPull</code> para la identidad kubelet → por eso el SP necesitó Owner</li><li>El RG no: está comentado en <code>resource_group.tf</code> y se crea a mano (paso 2)</li></ul></div>
+   <div class="box"><h4>Verificación</h4>
+<pre>az aks show --name aksfmr --resource-group aksResourceGroup --query provisioningState
+az acr repository list --name &lt;ACR_NAME&gt; -o table</pre></div>
+   <div class="box sr"><h4>Hallazgos para seniors</h4><ul>
+    <li><b>Dicen OIDC, usan secreto:</b> tienen <code>id-token: write</code> pero autentican con <code>ARM_CLIENT_SECRET</code>. La credencial federada del paso 6 no se está usando.</li>
+    <li><b>Nombres de secrets distintos:</b> infra usa <code>RESOURCE_GROUP_NAME</code>/<code>AKS_CLUSTER_NAME</code>; app usa <code>AZURE_RESOURCE_GROUP</code>/<code>AKS_NAME</code>.</li>
+    <li><b>arm64 sin QEMU:</b> el build multi-plataforma es lento o falla y los nodos son amd64.</li>
+    <li><b>Apply sin revisión:</b> plan y apply en el mismo job, sin <code>-out</code> ni aprobación.</li>
+    <li><b>NSG huérfano:</b> abre 22 y 443 a <code>*</code> pero no está asociado a la subnet.</li>
+    <li><b>Actions viejas:</b> <code>checkout@v3</code>, <code>setup-terraform@v1</code>.</li>
+   </ul><p>El laboratorio corrige los dos primeros.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p9b"><div class="wrap">
+ <div class="sh"><div class="num">9B</div><div>
+  <h2>Alternativa: la misma infraestructura con Terraform CLI desde tu terminal</h2>
+  <p class="lead">Mismo código, mismo backend y mismo tfstate que el workflow. Cambian dos cosas: quién ejecuta (tú en lugar del runner) y con qué identidad (tu <code>az login</code> en lugar del service principal).</p>
+ </div></div>
+ <table class="stack" style="margin-top:16px">
+  <thead><tr><th>Aspecto</th><th>GitHub Actions</th><th>Terraform CLI</th></tr></thead>
+  <tbody>
+   <tr><td>Disparo</td><td><code>gh workflow run</code> o botón en Actions</td><td><code>terraform apply</code> en tu máquina</td></tr>
+   <tr><td>Identidad</td><td>Service principal (secret u OIDC)</td><td>Tu usuario vía <code>az login</code>, o el SP con variables <code>ARM_*</code></td></tr>
+   <tr><td>Variables</td><td><code>TF_VAR_*</code> desde secrets del repo</td><td><code>terraform.tfvars</code> local (ignorado por git)</td></tr>
+   <tr><td>Estado</td><td colspan="2">El mismo blob <code>stfmraks5531/containerfmraks5531/terraform.tfstate</code>, con lock por lease</td></tr>
+   <tr><td>Revisión</td><td>Plan y apply en el mismo job</td><td><code>plan -out</code>: revisas exactamente lo que vas a aplicar</td></tr>
+   <tr><td>Cuándo usar</td><td>Trabajo en equipo, trazabilidad, entornos compartidos</td><td>Desarrollo, depuración, bootstrap, o cuando Actions no está disponible</td></tr>
+  </tbody>
+ </table>
+ <div class="grid">
+  <div>
+   <h3>1 · Autenticarse</h3>
+   <div class="cb"><div class="lbl">Opción A · con tu usuario (recomendada para desarrollo)</div>
+<pre>cd Terraform-iac-aks-main
+az login
+az account set --subscription &lt;SUBSCRIPTION_ID&gt;
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)</pre></div>
+   <div class="cb"><div class="lbl">Opción B · igual que el pipeline, con el service principal</div>
+<pre>export ARM_CLIENT_ID="&lt;APP_ID&gt;"
+export ARM_CLIENT_SECRET="&lt;CLIENT_SECRET&gt;"
+export ARM_TENANT_ID="&lt;TENANT_ID&gt;"
+export ARM_SUBSCRIPTION_ID="&lt;SUBSCRIPTION_ID&gt;"
+<span class="c"># Al terminar, no dejes el secreto en la sesión</span>
+unset ARM_CLIENT_ID ARM_CLIENT_SECRET ARM_TENANT_ID</pre></div>
+   <h3>2 · Variables: reemplazan a los secrets del repo</h3>
+   <div class="cb"><div class="lbl">terraform.tfvars (ya está en .gitignore)</div>
+<pre>subscription_id      = "&lt;SUBSCRIPTION_ID&gt;"
+location             = "West US 2"
+resource_group_name  = "aksResourceGroup"
+storage_account_name = "stfmraks5531"
+container_name       = "containerfmraks5531"
+aks_cluster_name     = "aksfmr"
+acr_name             = "&lt;ACR_NAME&gt;"
+<span class="c"># node_vm_size y los CIDR ya tienen en variables.tf
+# los mismos valores que usa el workflow</span></pre></div>
+   <h3>3 · Ciclo de vida</h3>
+   <div class="cb"><div class="lbl">Lo mismo que hace terraform.yml, paso a paso</div>
+<pre>terraform init                <span class="c"># descarga providers y conecta al backend azurerm</span>
+terraform fmt -recursive      <span class="c"># el workflow corre fmt -check: déjalo formateado</span>
+terraform validate            <span class="c"># sintaxis y referencias</span>
+terraform plan -out tfplan    <span class="c"># guarda el plan exacto</span>
+terraform show tfplan         <span class="c"># revísalo antes de aplicar</span>
+terraform apply tfplan        <span class="c"># aplica solo lo revisado, sin preguntar de nuevo</span>
+terraform output              <span class="c"># aks_cluster_name y acr_url</span>
+terraform state list          <span class="c"># recursos que Terraform administra</span></pre></div>
+   <h3>4 · Desplegar el producer sin build-deploy.yml</h3>
+   <div class="cb"><div class="lbl">Equivalente manual a los jobs build y deploy</div>
+<pre>cd ../GitHubActions-producer-main
+export ACR_NAME=&lt;ACR_NAME&gt;
+
+<span class="c"># build: ACR construye la imagen en la nube (no necesitas Docker local)</span>
+az acr build --registry $ACR_NAME --image producer:latest .
+
+<span class="c"># deploy</span>
+az aks get-credentials --resource-group aksResourceGroup --name aksfmr --overwrite-existing
+envsubst &lt; k8s/producer/deployment.yaml | kubectl apply -f -
+kubectl apply -f k8s/producer/service.yaml
+kubectl apply -f k8s/rabbit-mq/</pre></div>
+   <h3>5 · Destruir</h3>
+   <div class="cb"><div class="lbl">Equivalente a terraform-destroy.yml</div>
+<pre>cd ../Terraform-iac-aks-main
+terraform plan -destroy -out destroy.tfplan
+terraform apply destroy.tfplan</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><ul><li><code>terraform init</code> → <code>Successfully configured the backend "azurerm"</code></li><li><code>terraform plan</code> justo después de un apply del workflow → <code>No changes</code>: CLI y pipeline ven el mismo estado</li><li><code>kubectl get pods</code> → producer y rabbitmq en <code>Running</code></li></ul></div>
+   <div class="box"><h4>Errores típicos</h4><ul><li><b>Error acquiring the state lock</b>: el workflow está corriendo. Espera; usa <code>terraform force-unlock &lt;LOCK_ID&gt;</code> solo si sabes que nadie más está aplicando.</li><li><b>AuthorizationFailed</b> en <code>roleAssignments</code>: tu usuario necesita Owner o User Access Administrator para el <code>AcrPull</code>.</li><li><b>Backend configuration changed</b>: <code>terraform init -reconfigure</code>.</li><li><b>No value for required variable</b>: falta <code>subscription_id</code> en el tfvars.</li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>CLI y pipeline comparten el tfstate. Si aplicas un cambio local sin hacer commit, el siguiente <b>Terraform Apply</b> del workflow lo revierte. Regla: lo que aplicas desde la terminal va al repo en el mismo momento.</p><p>Cuidado también con los defaults de <code>variables.tf</code> (<code>containerpvb</code>, <code>akspvb</code>, <code>acrpvb</code>): sin tfvars, la CLI crearía recursos con otros nombres.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p10"><div class="wrap">
+ <div class="sh"><div class="num">10</div><div>
+  <h2>Operar el clúster AKS con kubectl</h2>
+  <p class="lead">Traer las credenciales al kubeconfig local e inspeccionar nodos, pods y logs.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Conectarse e inspeccionar</div>
+<pre>az aks get-credentials --resource-group aksResourceGroup --name aksfmr --overwrite-existing
+
+kubectl get nodes -o wide
+kubectl get deployments --all-namespaces=true
+kubectl get pods -o wide -A
+kubectl get services
+kubectl describe node &lt;NODE_NAME&gt;
+kubectl describe pods &lt;POD_NAME&gt;</pre></div>
+   <div class="cb"><div class="lbl">Logs y acceso a la API</div>
+<pre>kubectl logs &lt;PRODUCER_POD&gt; --follow
+kubectl logs &lt;PRODUCER_POD&gt; --since=5m
+kubectl logs &lt;RABBITMQ_POD&gt; --tail=20
+kubectl proxy</pre></div>
+   <div class="cb"><div class="lbl">Liberar recursos en nodos pequeños</div>
+<pre>kubectl scale deployment metrics-server -n kube-system --replicas=0
+az aks get-versions --location westus2 --output table</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Diagnóstico rápido</h4><ul><li><b>Pending</b>: falta CPU/memoria → <code>describe node</code></li><li><b>ImagePullBackOff</b>: AKS sin <code>AcrPull</code> sobre el ACR</li><li><b>CrashLoopBackOff</b>: <code>logs --previous</code></li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Apagar <code>metrics-server</code> ahorra recursos en un lab, pero rompe <code>kubectl top</code> y el HPA. No lo hagas en entornos reales.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p11"><div class="wrap">
+ <div class="sh"><div class="num">11</div><div>
+  <h2>Probar el flujo de punta a punta: producer → RabbitMQ</h2>
+  <p class="lead">Publicar un mensaje por HTTP y verlo llegar a la cola en la consola de RabbitMQ.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Obtener las IPs externas y enviar un mensaje</div>
+<pre>kubectl get services
+curl -X POST "http://&lt;PRODUCER_IP&gt;:8080/produce?message=Federico2" \
+  -H "cache-control: no-cache" -H "Content-type: application/json"</pre></div>
+   <p>Consola de administración: <code>http://&lt;RABBITMQ_IP&gt;:15672/</code> → pestaña Queues → el contador de mensajes sube.</p>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Verificación</h4><p>HTTP 200 del producer y el log del pod muestra el mensaje publicado.</p></div>
+   <div class="box sr"><h4>Nota senior</h4><p>El manual usa <code>user/user</code> y expone 15672 con un LoadBalancer público. En cualquier entorno compartido: credenciales en un Secret de Kubernetes y la consola solo vía <code>kubectl port-forward</code>.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" id="p12"><div class="wrap">
+ <div class="sh"><div class="num">12</div><div>
+  <h2>Controlar costos y limpiar al terminar</h2>
+  <p class="lead">AKS cobra por nodo encendido. Apaga entre sesiones y borra el RG al cerrar el bootcamp.</p>
+ </div></div>
+ <div class="grid">
+  <div>
+   <div class="cb"><div class="lbl">Pausar y reanudar el clúster</div>
+<pre>az aks stop  --name aksfmr --resource-group aksResourceGroup
+az aks show  --name aksfmr --resource-group aksResourceGroup --query powerState
+az aks start --name aksfmr --resource-group aksResourceGroup</pre></div>
+   <div class="cb"><div class="lbl">Borrar las cargas de Kubernetes</div>
+<pre>kubectl delete deployment producer-deployment
+kubectl delete deployment rabbitmq-deployment
+kubectl delete service producer-service
+kubectl delete service rabbitmq-service</pre></div>
+   <div class="cb"><div class="lbl">Borrar toda la infraestructura</div>
+<pre>az group delete --name aksResourceGroup
+az group delete --name NetworkWatcherRG</pre></div>
+  </div>
+  <div class="side">
+   <div class="box"><h4>Orden recomendado</h4><ul><li>1. Services con LoadBalancer (liberan IPs públicas)</li><li>2. Workflow <b>Terraform Destroy</b>: <code>gh workflow run "Terraform Destroy" -R BootcampMicroservicios/Terraform-iac-aks-main</code>, o <code>terraform apply destroy.tfplan</code> desde la CLI (paso 9B)</li><li>3. RG del backend al final</li></ul></div>
+   <div class="box sr"><h4>Nota senior</h4><p>Si borras con <code>az group delete</code> lo que creó Terraform, el tfstate queda huérfano. Prefiere <code>terraform destroy</code> para mantener estado y realidad alineados. AKS crea además un RG <code>MC_…</code> que se borra con el clúster.</p></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band step" style="background:var(--panel)"><div class="wrap">
+ <h2>Lo que se llevan del taller</h2>
+ <div class="summary">
+  <div><b>Estado</b><p>Remoto, privado, con lock y versionado. Nunca en el repo.</p></div>
+  <div><b>Identidad</b><p>OIDC con subject por repo, rama o environment. Sin client secrets.</p></div>
+  <div><b>Permisos</b><p>Contributor acotado al RG; roles de asignación solo si el código los necesita.</p></div>
+  <div><b>Separación</b><p>Repo de infra y repo de app, cada uno con su credencial federada.</p></div>
+  <div><b>Costos</b><p><code>az aks stop</code> entre sesiones; <code>terraform destroy</code> al final.</p></div>
+  <div><b>Dos vías</b><p>Actions para el equipo y la trazabilidad; CLI para desarrollar y depurar. Mismo código y mismo estado.</p></div>
+ </div>
+</div></section>
+
+</main>
+
+<footer class="band"><div class="wrap">
+ <p>Basado en el manual “BOOTCAMP AZURE + GITHUB ACTIONS + TERRAFORM”. Los IDs, llaves, IPs y passwords del original se reemplazaron por marcadores. Los workflows del paso 9 son los de los repos BootcampMicroservicios/Terraform-iac-aks-main y BootcampMicroservicios/GitHubActions-producer-main.</p>
+ <p>Referencias: <a href="https://learn.microsoft.com/en-us/cli/azure/storage/container?view=azure-cli-latest#az-storage-container-create">az storage container</a> · <a href="https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments-portal">role assignments</a> · <a href="https://learn.microsoft.com/es-es/azure/storage/blobs/anonymous-read-access-configure?tabs=portal">acceso anónimo a blobs</a> · <a href="https://medium.com/devops-dev/day-28-azure-kubernetes-service-aks-353e09f2629c">AKS day 28</a></p>
+</div></footer>
+
+<script>
+{
+ for (const p of document.querySelectorAll('.cb pre')) {
+  const b = document.createElement('button');
+  b.className = 'copy'; b.type = 'button'; b.textContent = 'Copiar';
+  b.addEventListener('click', async () => {
+   try { await navigator.clipboard.writeText(p.innerText); b.textContent = 'Copiado'; }
+   catch { b.textContent = 'Selecciona y copia'; }
+   setTimeout(() => { b.textContent = 'Copiar'; }, 1600);
+  });
+  p.parentElement.appendChild(b);
+ }
+}
+</script>
+</body>
+</html>
