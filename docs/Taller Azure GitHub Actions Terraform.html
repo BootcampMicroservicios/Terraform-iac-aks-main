@@ -195,11 +195,44 @@ exit
 wsl --terminate Ubuntu</pre></div>
 
    <h3>5 · Actualizar el sistema y las herramientas base</h3>
-   <div class="cb"><div class="lbl">Paquetes base y SDKMAN (gestor de versiones de Java y Maven)</div>
+   <div class="cb"><div class="lbl">Paquetes base</div>
 <pre>sudo apt update &amp;&amp; sudo apt upgrade -y
-sudo apt install -y build-essential git curl unzip zip jq
+sudo apt install -y build-essential git curl unzip zip jq openssl ca-certificates</pre></div>
 
-curl -s "https://get.sdkman.io" | bash
+   <div class="alert" id="zscaler" style="padding:12px 16px;margin:16px 0"><b>¿Red corporativa con Zscaler?</b> Zscaler inspecciona el tráfico HTTPS y lo re-firma con su propia CA raíz. Windows confía en ella, Ubuntu no: <code>curl https://get.sdkman.io</code> falla con <code>SSL certificate problem: unable to get local issuer certificate</code> y SDKMAN no se instala. Haz el paso 5a antes de seguir.</div>
+
+   <h3>5a · Confiar en el certificado de Zscaler <span class="tag">solo con Zscaler</span></h3>
+   <p><b>1 · Exportar el certificado en Windows</b></p>
+   <ul>
+    <li>Abre el gestor de certificados: Win+R → <code>certmgr.msc</code>.</li>
+    <li>En <b>Trusted Root Certification Authorities</b> → <i>Certificates</i>, busca <b>Zscaler Root CA</b> (o el nombre que use tu empresa).</li>
+    <li>Clic derecho → <i>All Tasks</i> → <i>Export</i> → formato <b>Base-64 encoded X.509 (.CER)</b> → guárdalo como <code>zscaler.crt</code> en <code>Downloads</code>. Si el asistente lo guarda como <code>zscaler.crt.cer</code>, renómbralo: el contenido es el mismo.</li>
+   </ul>
+   <div class="cb"><div class="lbl">2 · Copiarlo a Ubuntu</div>
+<pre>cp /mnt/c/Users/&lt;usuario_windows&gt;/Downloads/zscaler.crt ~/zscaler.crt</pre></div>
+   <div class="cb"><div class="lbl">3 · Instalarlo en el almacén de Ubuntu (acepta PEM o DER)</div>
+<pre>SRC="$HOME/zscaler.crt"
+DST="/usr/local/share/ca-certificates/zscaler-win.crt"
+
+<span class="c"># Base-64 es PEM y se copia directo; si se exportó en DER (binario), lo convierte</span>
+if grep -q "BEGIN CERTIFICATE" "$SRC" 2&gt;/dev/null; then
+  sudo cp "$SRC" "$DST"
+else
+  openssl x509 -inform DER -in "$SRC" -out /tmp/zscaler-win.crt &amp;&amp; sudo cp /tmp/zscaler-win.crt "$DST"
+fi
+
+sudo update-ca-certificates                  <span class="c"># debe decir "1 added"</span>
+curl -sSI https://get.sdkman.io | head -1    <span class="c"># HTTP/2 200, sin error SSL</span></pre></div>
+   <div class="cb"><div class="lbl">Herramientas que no leen el almacén del sistema (agrégalo a ~/.bashrc)</div>
+<pre><span class="c"># Azure CLI (Python) y pip usan su propio bundle de CAs</span>
+echo 'export REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt' &gt;&gt; ~/.bashrc
+<span class="c"># Node/npm, por si algún proyecto lo usa</span>
+echo 'export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt' &gt;&gt; ~/.bashrc
+source ~/.bashrc</pre></div>
+   <p>curl, git, gh, apt, Terraform y Podman usan el almacén del sistema: con <code>update-ca-certificates</code> basta. Java tiene su propio <code>cacerts</code>: se resuelve en el paso 6.</p>
+
+   <div class="cb"><div class="lbl">SDKMAN (gestor de versiones de Java y Maven)</div>
+<pre>curl -fsS "https://get.sdkman.io" | bash
 source ~/.sdkman/bin/sdkman-init.sh
 sdk version</pre></div>
 
@@ -215,6 +248,15 @@ java -version &amp;&amp; mvn -version</pre></div>
 <pre>sdk install java &lt;25.x.x-tem&gt;
 sdk use java &lt;25.x.x-tem&gt;        <span class="c"># solo en esta terminal</span>
 sdk default java &lt;21.x.x-tem&gt;    <span class="c"># deja 21 como predeterminado</span></pre></div>
+   <div class="cb"><div class="lbl">Con Zscaler: importar la CA en el cacerts de cada JDK</div>
+<pre><span class="c"># sin esto Maven falla con "PKIX path building failed" al bajar dependencias</span>
+for jdk in ~/.sdkman/candidates/java/*/; do
+  [ -L "${jdk%/}" ] &amp;&amp; continue             <span class="c"># salta el enlace "current"</span>
+  "$jdk/bin/keytool" -importcert -noprompt -cacerts -storepass changeit \
+    -alias zscaler-root -file /usr/local/share/ca-certificates/zscaler-win.crt
+done
+keytool -list -cacerts -storepass changeit -alias zscaler-root   <span class="c"># debe listarla</span></pre></div>
+   <p>Repite el bucle cada vez que instales un JDK nuevo con SDKMAN: cada JDK trae su propio <code>cacerts</code>.</p>
    <p>IntelliJ: agrega ambos JDK en Project Structure → SDKs (están en <code>~/.sdkman/candidates/java/</code>) y elige el que corresponda a cada proyecto.</p>
 
    <h3>7 · Instalar gh y configurar Git</h3>
@@ -274,6 +316,14 @@ podman push &lt;ACR_NAME&gt;.azurecr.io/producer:latest</pre></div>
     <li><code>gh auth status</code> → logged in</li>
     <li><code>systemctl --user status podman.socket</code> → active</li>
     <li><code>podman run --rm docker.io/library/hello-world</code> imprime el saludo</li>
+    <li>Con Zscaler: <code>curl -sSI https://get.sdkman.io</code> sin error SSL y <code>mvn -version</code> seguido de un <code>./mvnw package</code> sin <code>PKIX</code></li>
+   </ul></div>
+   <div class="box"><h4>Síntomas de Zscaler</h4><ul>
+    <li><b>curl / SDKMAN</b>: <code>unable to get local issuer certificate</code></li>
+    <li><b>Maven / Java</b>: <code>PKIX path building failed</code></li>
+    <li><b>az CLI</b>: <code>CERTIFICATE_VERIFY_FAILED</code> → falta <code>REQUESTS_CA_BUNDLE</code></li>
+    <li><b>Podman / Terraform / gh</b>: <code>x509: certificate signed by unknown authority</code></li>
+    <li>Fuera de la VPN todo funciona: confirma que es Zscaler y no la red</li>
    </ul></div>
    <div class="box"><h4>Correcciones al manual</h4><ul>
     <li>Los pasos 1 y 3 estaban vacíos: se completaron con <code>wsl --install</code> y las verificaciones.</li>
@@ -287,6 +337,7 @@ podman push &lt;ACR_NAME&gt;.azurecr.io/producer:latest</pre></div>
    <div class="box sr"><h4>Nota senior</h4>
     <p>El producer usa Spring Boot 3.3.5 con <code>java.version</code> 17. Compílalo con Java 21; Boot 3.3 no soporta oficialmente Java 25.</p>
     <p><code>appendWindowsPath = false</code> saca el PATH de Windows de Ubuntu: los binarios de Windows (<code>code</code>, <code>explorer.exe</code>, un <code>az</code> instalado con choco) dejan de encontrarse por nombre. Por eso az, terraform y kubectl se instalan dentro de Ubuntu (paso 0B).</p>
+    <p>Zscaler: importa solo la CA raíz, nunca desactives la verificación (<code>curl -k</code>, <code>git config http.sslVerify false</code>, <code>-Dmaven.wagon.http.ssl.insecure</code>). Si la organización rota el certificado, repite 5a y el bucle de <code>keytool</code>.</p>
     <p>Trabaja en <code>~/projects</code>, no en <code>/mnt/c</code>: el disco de Windows es mucho más lento para Maven y git.</p>
    </div>
   </div>
